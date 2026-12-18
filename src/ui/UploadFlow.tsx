@@ -112,6 +112,8 @@ export default function UploadFlow() {
           seedTrack: seed,
           analysisWidth: settings.analysisWidth,
           playbackRate: settings.playbackRate,
+          mode: settings.exact ? 'exact' : 'auto',
+          blob: file,
           signal: abort.current.signal,
           onProgress: (p) => { lastProg = p; setProgress(p); },
           onPartial: (t, until) => { setPartial(t); setProcessedUntil(until); },

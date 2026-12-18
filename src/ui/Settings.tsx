@@ -31,7 +31,15 @@ export function Settings() {
         </div>
       </div>
       <div className="field">
-        <label className="label">Upload analysis speed (playback rate)</label>
+        <label className="label">Video analysis mode</label>
+        <div className="seg">
+          <button aria-pressed={!s.exact} onClick={() => update({ exact: false })}>Auto (default)</button>
+          <button aria-pressed={s.exact} onClick={() => update({ exact: true })}>Exact (slow, every frame)</button>
+        </div>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>Auto decodes MP4/MOV with WebCodecs (fast, every frame) and falls back to real-time playback (the browser may drop frames). Exact seeks to every frame: nothing is skipped but it is much slower.</span>
+      </div>
+      <div className="field">
+        <label className="label">Fast mode playback rate (1× recommended)</label>
         <div className="seg">
           {[1, 2, 4].map((r) => (
             <button key={r} aria-pressed={s.playbackRate === r} onClick={() => update({ playbackRate: r })}>{r}×</button>

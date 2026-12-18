@@ -34,7 +34,7 @@ export class BallTracker {
   constructor(opts: TrackerOptions = {}) {
     this.minGate = opts.minGate ?? 28;
     this.maxSpeed = opts.maxSpeedPxS ?? 6000;
-    this.maxMisses = opts.maxMisses ?? 6;
+    this.maxMisses = opts.maxMisses ?? 10;
   }
 
   reset() {
@@ -51,13 +51,18 @@ export class BallTracker {
       const dt = Math.max(t - this.last.t, 1e-3);
       const px = this.last.x + this.vx * dt;
       const py = this.last.y + this.vy * dt;
-      const gate = Math.max(this.minGate, 0.6 * Math.hypot(this.vx, this.vy) * dt + 14);
+      const reach = Math.hypot(this.vx, this.vy) * dt;
+      // prediction gate (smooth flight) and a wider gate around the last position (racket hits
+      // reverse the ball, so the prediction is wrong exactly when it matters)
+      const gatePred = Math.max(this.minGate, 0.6 * reach + 14);
+      const gateLast = Math.max(this.minGate, 1.5 * reach + 14);
       let best: Candidate | null = null;
       let bestCost = Infinity;
       for (const c of candidates) {
-        const d = Math.hypot(c.x - px, c.y - py);
-        if (d > gate) continue;
-        const cost = d / gate + (1 - c.score) * 0.5;
+        const dPred = Math.hypot(c.x - px, c.y - py);
+        const dLast = Math.hypot(c.x - this.last.x, c.y - this.last.y);
+        if (dPred > gatePred && dLast > gateLast) continue;
+        const cost = Math.min(dPred / gatePred, dLast / gateLast) + (1 - c.score) * 0.5;
         if (cost < bestCost) {
           bestCost = cost;
           best = c;
@@ -66,8 +71,9 @@ export class BallTracker {
       if (best) {
         const nvx = (best.x - this.last.x) / dt;
         const nvy = (best.y - this.last.y) / dt;
-        this.vx = 0.4 * this.vx + 0.6 * nvx;
-        this.vy = 0.4 * this.vy + 0.6 * nvy;
+        const reversed = nvx * this.vx + nvy * this.vy < 0;
+        this.vx = reversed ? nvx : 0.4 * this.vx + 0.6 * nvx;
+        this.vy = reversed ? nvy : 0.4 * this.vy + 0.6 * nvy;
         const pt = { t, x: best.x, y: best.y, conf: best.score };
         this.last = pt;
         this.misses = 0;

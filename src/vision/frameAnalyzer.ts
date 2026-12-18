@@ -89,7 +89,7 @@ export class FrameAnalyzer {
   }
 
   /** Send a frame. Returns false when it was dropped (live mode, worker busy). */
-  async push(source: HTMLVideoElement, t: number): Promise<boolean> {
+  async push(source: ImageBitmapSource, t: number): Promise<boolean> {
     if (this.dropWhenBusy && this.pending >= 2) {
       this.framesDropped++;
       return false;

@@ -11,6 +11,8 @@ export interface Settings {
   mph: boolean;
   analysisWidth: number;
   playbackRate: number;
+  /** exact = frame-by-frame seek stepping (slow, never skips); fast = real-time playback at 1x */
+  exact: boolean;
   debug: boolean;
   names: [string, string];
 }
@@ -19,7 +21,8 @@ const DEFAULT_SETTINGS: Settings = {
   fovDeg: 63,
   mph: false,
   analysisWidth: 960,
-  playbackRate: 2,
+  playbackRate: 1,
+  exact: false,
   debug: false,
   names: ['Blue', 'Black'],
 };

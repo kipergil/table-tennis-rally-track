@@ -30,7 +30,7 @@ export function Stage({ session, videoUrl, videoRef, t, playing, rally, mph, onT
     const ctx = c.getContext('2d')!;
     const W = cal.imageW;
     const H = cal.imageH;
-    const k = W / 1920;
+    const k = W / 900; // overlay sizes are tuned for a phone-width display
     ctx.clearRect(0, 0, W, H);
     const poly = TABLE_CORNERS.map((p) => geo.Ht2i && applyH(geo.Ht2i, p));
 
@@ -88,7 +88,7 @@ export function Stage({ session, videoUrl, videoRef, t, playing, rally, mph, onT
 
     // name tags (approximate end-of-table positions: pose tracking is not implemented)
     session.players.forEach((pl) => {
-      const P: [number, number, number] = pl.side === 'A' ? [TABLE_W / 2, -0.6, 1.2] : [TABLE_W / 2, TABLE_L + 0.6, 1.2];
+      const P: [number, number, number] = pl.side === 'A' ? [TABLE_W / 2, -0.25, 1.05] : [TABLE_W / 2, TABLE_L + 0.25, 1.05];
       const q = geo.camera.project(P);
       tag(ctx, pl.name.toUpperCase(), q.x, q.y, pl.color, k);
     });
@@ -99,7 +99,7 @@ export function Stage({ session, videoUrl, videoRef, t, playing, rally, mph, onT
       const anchor = session.ballTrack.find((p) => p.t >= s.t) ?? session.ballTrack[0];
       if (anchor) {
         const label = s.speedKmh === null ? 'SHOT SPEED –' : `SHOT SPEED ${Math.round(mph ? s.speedKmh * 0.621371 : s.speedKmh)} ${mph ? 'mph' : 'km/h'}`;
-        chip(ctx, label, anchor.x, anchor.y - 40 * k, k);
+        chip(ctx, label, anchor.x, anchor.y - 45 * k, k);
       }
     }
   }, [session, t, rally, showOutline, geo, cal, videoUrl, mph]);
@@ -159,9 +159,9 @@ function line(ctx: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x
 }
 
 function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, k: number) {
-  ctx.font = `700 ${26 * k}px 'Barlow Condensed', sans-serif`;
+  ctx.font = `700 ${22 * k}px 'Barlow Condensed', sans-serif`;
   const w = ctx.measureText(text).width + 24 * k;
-  const h = 40 * k;
+  const h = 34 * k;
   ctx.fillStyle = 'rgba(12,14,18,.9)';
   roundRect(ctx, x - w / 2, y - h, w, h, 4 * k);
   ctx.fill();
@@ -174,11 +174,11 @@ function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, 
 }
 
 function chip(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, k: number) {
-  ctx.font = `700 ${24 * k}px 'Barlow Condensed', sans-serif`;
+  ctx.font = `700 ${20 * k}px 'Barlow Condensed', sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 24 * k;
-  const h = 40 * k;
+  const h = 32 * k;
   ctx.fillStyle = 'rgba(12,14,18,.88)';
   roundRect(ctx, x - w / 2, y - h / 2, w, h, 6 * k);
   ctx.fill();
