@@ -123,10 +123,11 @@ export function simulateMatch(opts: SimOptions = {}): SimResult {
   for (let r = 0; r < nRallies; r++) {
     const [minS, maxS] = opts.shotsPerRally ?? [3, 7];
     const nShots = Math.round(U(minS, maxS));
-    const rallyStart = clock;
     const shots: TruthShot[] = [];
     let hitter: Side = rnd() < 0.5 ? 'A' : 'B';
-    let t = clock;
+    const TOSS = 0.5; // seconds of visible toss before the serve is struck
+    let t = clock + TOSS;
+    const rallyStart = t;
     let P0: Vec3 | null = null;
 
     for (let s = 0; s < nShots; s++) {
@@ -154,6 +155,10 @@ export function simulateMatch(opts: SimOptions = {}): SimResult {
           start = [ownX - preB[0] * T1, ownY - preB[1] * T1, z0];
           V0 = [preB[0], preB[1], vz0];
           if (Math.sign(V0[1]) !== dir) continue;
+          // visible toss: ball released at hand height, rises, then is struck on the way down
+          const zr = 0.3;
+          const vzr = (start[2] - zr + 0.5 * G * TOSS * TOSS) / TOSS;
+          local.push({ t0: t - TOSS, t1: t, P0: [start[0], start[1], zr], V0: [0, 0, vzr] });
           const bounce1: Piece = { t0: t, t1: t + T1, P0: start, V0 };
           const afterB1: Piece = { t0: t + T1, t1: t + T1 + T2, P0: [ownX, ownY, 0], V0: v2 };
           if (!clearsNet(afterB1.P0, afterB1.V0)) continue;

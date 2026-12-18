@@ -1,3 +1,4 @@
+/// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -13,6 +14,5 @@ export default defineConfig({
   preview: { headers: isolationHeaders },
   worker: { format: 'es' },
   build: { target: 'es2022' },
-  // @ts-expect-error vitest config
   test: { include: ['tests/**/*.test.ts'], environment: 'node' },
 });

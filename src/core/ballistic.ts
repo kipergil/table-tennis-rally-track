@@ -33,7 +33,7 @@ export function fitBallistic(
   cam: CameraModel,
   obs: Obs[],
   bounceT: number | null,
-  opts: { maxRmsPx?: number; bounceWeight?: number } = {},
+  opts: { maxRmsPx?: number; bounceWeight?: number; acceptAny?: boolean } = {},
 ): BallisticFit | null {
   if (obs.length < 4) return null;
   const maxRms = opts.maxRmsPx ?? 4;
@@ -118,7 +118,8 @@ export function fitBallistic(
   const rmsPx = Math.sqrt(se / n);
   const speedMs = Math.hypot(p[3], p[4], p[5]);
   const speedKmh = speedMs * 3.6;
-  if (!isFinite(speedKmh) || rmsPx > maxRms || speedKmh > MAX_VALID_SPEED_KMH) return null;
+  if (!isFinite(speedKmh)) return null;
+  if (!opts.acceptAny && (rmsPx > maxRms || speedKmh > MAX_VALID_SPEED_KMH)) return null;
   return {
     p0: [p[0], p[1], p[2]],
     v0: [p[3], p[4], p[5]],
@@ -126,4 +127,9 @@ export function fitBallistic(
     speedKmh,
     rmsPx,
   };
+}
+
+/** Vertical velocity of a fitted arc dt seconds after its first observation. */
+export function vzAfter(fit: BallisticFit, dt: number): number {
+  return fit.v0[2] - G * dt;
 }

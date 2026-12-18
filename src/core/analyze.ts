@@ -67,7 +67,7 @@ export function analyzeTrack(
     const part = track.filter((p) => p.t >= from && p.t < to);
     if (part.length < 8) continue;
     const geo = buildTableGeometry(calibrationAt(sorted, from));
-    const ev = detectEvents(part, geo.Hi2t, { pxPerM: geo.pxPerM });
+    const ev = detectEvents(part, geo);
     const ra = buildRallies(ev, players);
     attachSpeeds(ra, ev, part, geo);
     events.push(...ev);

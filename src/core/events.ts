@@ -1,17 +1,27 @@
+import { fitBallistic, vzAfter, type Obs } from './ballistic';
 import { NET_Y, TABLE_L, TABLE_W } from './constants';
-import { applyH, type Mat3 } from './geometry';
+import { applyH, type TableGeometry } from './geometry';
 import type { BallEvent, Pt, Side, TrackPoint } from './types';
 
 export interface EventOptions {
-  /** pixels per metre at the table centre (for velocity thresholds) */
-  pxPerM: number;
-  /** max time gap (s) that is bridged / still considered the same flight */
+  /** max time gap (s) that still counts as one continuous flight */
   maxGap?: number;
-  /** minimum velocity change (m/s, table-plane equivalent) to count as an event */
+  /** minimum velocity change (m/s, table-plane equivalent) to count as an event candidate */
   minKinkMs?: number;
   /** margin (m) around the table where a bounce is still accepted */
   tableMargin?: number;
+  /** max RMS reprojection error (px) for the "ball is on the table" hypothesis */
+  bounceRmsPx?: number;
+  /** diagnostics hook */
+  debug?: (info: Record<string, unknown>) => void;
 }
+
+const MIN_ARC = 5;
+/** minimum change of horizontal velocity (m/s) between two arcs to call the kink a racket hit */
+const MIN_HIT_DV = 2.0;
+const MIN_HIT_DV_STRONG = 4.5;
+/** kink magnitude (m/s, table-plane equivalent) above which an unexplained kink is a hit */
+const MIN_STRONG_KINK = 3.5;
 
 interface Dense {
   t: number;
@@ -19,19 +29,14 @@ interface Dense {
   y: number;
 }
 
-/** Split a track into continuous segments, bridging short gaps by linear interpolation. */
+/** Split a track into continuous segments (gaps longer than maxGap split the flight). */
 export function segmentTrack(track: TrackPoint[], maxGap: number): Dense[][] {
   const segs: Dense[][] = [];
   let cur: Dense[] = [];
-  for (let i = 0; i < track.length; i++) {
-    const p = track[i];
-    if (cur.length) {
-      const prev = cur[cur.length - 1];
-      const gap = p.t - prev.t;
-      if (gap > maxGap) {
-        segs.push(cur);
-        cur = [];
-      }
+  for (const p of track) {
+    if (cur.length && p.t - cur[cur.length - 1].t > maxGap) {
+      segs.push(cur);
+      cur = [];
     }
     cur.push({ t: p.t, x: p.x, y: p.y });
   }
@@ -42,32 +47,34 @@ export function segmentTrack(track: TrackPoint[], maxGap: number): Dense[][] {
 /**
  * Detect hit and bounce events from a ball track in image space.
  *
- * Idea: between events the ball follows a smooth arc, so velocity changes slowly.
- * Events are sharp velocity changes ("kinks"). A kink whose table-plane Y velocity changes
- * sign is a racket hit (hitter = side the ball travels away from); any other kink with the
- * ball inside the table footprint is a bounce. Recommended camera placement: elevated, from
- * the side, so that vertical ball motion does not alias into table-length motion.
+ * 1. Candidates: sharp velocity changes ("kinks") - between events the ball follows a smooth arc.
+ * 2. Classification: the arcs on both sides of a kink are fitted as 3D ballistic trajectories.
+ *    If both arcs can be explained with the ball at table height (Z = 0) at the kink time, and the
+ *    vertical velocity flips from down to up, it is a bounce; otherwise a racket hit. The hitter is
+ *    the side the ball travels away from (sign of the fitted Y velocity after the kink).
+ * 3. Fallback for windows too short to fit: table-plane velocity heuristics.
  */
-export function detectEvents(track: TrackPoint[], Hi2t: Mat3, opts: EventOptions): BallEvent[] {
+export function detectEvents(
+  track: TrackPoint[],
+  geo: TableGeometry,
+  opts: EventOptions = {},
+): BallEvent[] {
   const maxGap = opts.maxGap ?? 0.12;
   const minKink = opts.minKinkMs ?? 1.5;
   const margin = opts.tableMargin ?? 0.2;
+  const bounceRms = opts.bounceRmsPx ?? 3;
   const events: BallEvent[] = [];
-  const K = 2; // samples either side for velocity estimates
+  const K = 2;
 
   for (const seg of segmentTrack(track, maxGap)) {
-    const plane: Pt[] = seg.map((p) => applyH(Hi2t, p));
+    const plane: Pt[] = seg.map((p) => applyH(geo.Hi2t, p));
     const cand: { i: number; mag: number }[] = [];
     for (let i = K; i < seg.length - K; i++) {
-      const vb = velocity(seg, i - K, i);
-      const va = velocity(seg, i, i + K);
-      // velocity change in image px/s -> m/s using px/m at table centre
-      const dvx = (va.x - vb.x) / opts.pxPerM;
-      const dvy = (va.y - vb.y) / opts.pxPerM;
-      const mag = Math.hypot(dvx, dvy);
+      const vb = velocity(seg, i - K, i, seg);
+      const va = velocity(seg, i, i + K, seg);
+      const mag = Math.hypot(va.x - vb.x, va.y - vb.y) / geo.pxPerM;
       cand.push({ i, mag });
     }
-    // local maxima above threshold
     const picked: { i: number; mag: number }[] = [];
     for (let c = 0; c < cand.length; c++) {
       const m = cand[c];
@@ -77,15 +84,68 @@ export function detectEvents(track: TrackPoint[], Hi2t: Mat3, opts: EventOptions
         if (cand[o].mag > m.mag || (cand[o].mag === m.mag && o < c)) isMax = false;
       if (isMax) picked.push(m);
     }
-    for (const { i } of picked) {
-      const pb = velocity(plane, i - K, i, seg);
-      const pa = velocity(plane, i, i + K, seg);
-      const sb = Math.sign(pb.y);
-      const sa = Math.sign(pa.y);
+
+    for (let n = 0; n < picked.length; n++) {
+      const i = picked[n].i;
       const t = seg[i].t;
+      const prevI = n > 0 ? picked[n - 1].i : 0;
+      const nextI = n + 1 < picked.length ? picked[n + 1].i : seg.length - 1;
+      // samples within +-1 of the kink may straddle the event, so arcs are fitted without them
+      const iStart = Math.max(n > 0 ? prevI + 2 : 0, i - 12);
+      const iEnd = Math.min(n + 1 < picked.length ? nextI - 2 : seg.length - 1, i + 12);
+      const pre: Obs[] = i - 2 >= iStart ? seg.slice(iStart, i - 1) : [];
+      const post: Obs[] = iEnd >= i + 2 ? seg.slice(i + 2, iEnd + 1) : [];
       const pos = plane[i];
-      if (sb !== sa && Math.abs(pb.y) > 0.6 && Math.abs(pa.y) > 0.6) {
-        events.push({ t, type: 'hit', hitter: pa.y > 0 ? 'A' : 'B' });
+
+      let kind: 'hit' | 'bounce' | null = null;
+      let hitter: Side | undefined;
+
+      // table-plane heuristics (robust for rally hits, which reverse the Y direction)
+      const pb = velocity(plane, Math.max(0, i - K), i, seg);
+      const pa = velocity(plane, i, Math.min(seg.length - 1, i + K), seg);
+      const flipped = Math.sign(pb.y) !== Math.sign(pa.y) && Math.abs(pb.y) > 0.6 && Math.abs(pa.y) > 0.6;
+      const struck = Math.abs(pb.y) <= 0.6 && Math.abs(pa.y) > 1.5;
+      const heuristicHit = flipped || struck;
+
+      const cam = geo.camera;
+      const havePre = pre.length >= MIN_ARC;
+      const havePost = post.length >= MIN_ARC;
+      const preC = havePre ? fitBallistic(cam, pre, t, { acceptAny: true }) : null;
+      const postC = havePost ? fitBallistic(cam, post, t, { acceptAny: true }) : null;
+      const preOn = !!preC && preC.rmsPx < bounceRms && vzAfter(preC, t - pre[0].t) < 0;
+      const postOn = !!postC && postC.rmsPx < bounceRms && vzAfter(postC, t - post[0].t) > 0;
+      opts.debug?.({ t, nPre: pre.length, nPost: post.length, preOn, postOn, heuristicHit });
+
+      if (havePre && havePost) {
+        // horizontal velocity barely changes at a table bounce but changes a lot at a racket hit
+        const preF = fitBallistic(cam, pre, null, { acceptAny: true });
+        const postF = fitBallistic(cam, post, null, { acceptAny: true });
+        const dh =
+          preF && postF ? Math.hypot(postF.v0[0] - preF.v0[0], postF.v0[1] - preF.v0[1]) : NaN;
+        opts.debug?.({ t, dh });
+        if (preF && postF && (dh > MIN_HIT_DV_STRONG || (dh > MIN_HIT_DV && heuristicHit))) {
+          kind = 'hit';
+          hitter = postF.v0[1] > 0 ? 'A' : 'B';
+        } else if (preOn && postOn) kind = 'bounce';
+        else if (heuristicHit) kind = 'hit';
+      } else if (havePre || havePost) {
+        if (heuristicHit) kind = 'hit';
+        else if ((havePre && preOn) || (havePost && postOn)) kind = 'bounce';
+        else if (picked[n].mag >= MIN_STRONG_KINK) {
+          // a strong kink that is not explained by a table bounce is a racket hit
+          kind = 'hit';
+          hitter = pa.y > 0 ? 'A' : 'B';
+          const postF = havePost ? fitBallistic(cam, post, null, { acceptAny: true }) : null;
+          if (postF) hitter = postF.v0[1] > 0 ? 'A' : 'B';
+        }
+      } else if (heuristicHit) kind = 'hit';
+
+      if (kind === 'hit') {
+        if (!hitter) {
+          const pa = velocity(plane, i, Math.min(seg.length - 1, i + K), seg);
+          hitter = pa.y > 0 ? 'A' : 'B';
+        }
+        events.push({ t, type: 'hit', hitter });
       } else if (
         pos.x > -margin &&
         pos.x < TABLE_W + margin &&
@@ -102,17 +162,16 @@ export function detectEvents(track: TrackPoint[], Hi2t: Mat3, opts: EventOptions
 }
 
 function velocity(
-  pts: { t: number; x: number; y: number }[],
+  pts: { x: number; y: number }[],
   i0: number,
   i1: number,
-  timeSrc?: { t: number }[],
+  timeSrc: { t: number }[],
 ): Pt {
-  const ts = timeSrc ?? pts;
-  const dt = ts[i1].t - ts[i0].t || 1e-6;
+  const dt = timeSrc[i1].t - timeSrc[i0].t || 1e-6;
   return { x: (pts[i1].x - pts[i0].x) / dt, y: (pts[i1].y - pts[i0].y) / dt };
 }
 
-/** Merge events of any type that are closer than 80 ms (keep the first). */
+/** Merge events that are closer than 80 ms (keep the first). */
 function dedupe(events: BallEvent[]): BallEvent[] {
   const out: BallEvent[] = [];
   for (const e of events) {
