@@ -10,6 +10,7 @@ import {
 } from '../state/stats';
 import { Landings } from './Landings';
 import { Stage } from './Stage';
+import { Technique } from './Technique';
 
 function download(name: string, text: string, type: string) {
   const a = document.createElement('a');
@@ -194,6 +195,10 @@ export function Dashboard() {
             <button aria-pressed={showAll} onClick={() => setShowAll(true)}>All rallies</button>
           </div>
         </div>
+      </div>
+
+      <div style={{ padding: '0 12px 12px' }}>
+        <Technique session={session} video={videoBlob} rally={rally} onSeek={seek} />
       </div>
 
       <div className="disclaimer">Tracked from a single phone video. Speeds and landing spots are estimates.</div>

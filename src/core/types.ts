@@ -1,3 +1,5 @@
+import type { TechniqueReport } from './technique';
+
 export type Side = 'A' | 'B';
 
 export interface Pt {
@@ -82,5 +84,7 @@ export interface Session {
   rallies: Rally[];
   status: 'complete' | 'partial';
   processedUntil?: number;
+  /** optional player technique analysis (stance, timing, swing) */
+  technique?: TechniqueReport;
   analysis: { detector: string; fpsAnalysed?: number; skippedFrames?: number };
 }

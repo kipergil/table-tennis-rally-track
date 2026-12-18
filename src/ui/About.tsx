@@ -27,7 +27,7 @@ const HOW = [
 
 const NOT = [
   'It is not an officiating or line-judging tool. Estimates carry error.',
-  'It does not yet track the players’ bodies, classify strokes or keep score automatically.',
+  'Technique analysis (stance, timing, swing speed) is a beta: its ranges are rules of thumb, and it does not classify strokes or keep score.',
   'It has been tested on simulated rallies and a synthetic video, not yet on real match footage, so real-world accuracy is still to be measured.',
   'It needs a fixed camera that sees the whole table.',
 ];

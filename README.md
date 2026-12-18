@@ -68,6 +68,24 @@ These come from `npm test` (simulator) and `npm run e2e` (synthetic video, fixtu
 `scripts/export-sim.ts` + `scripts/render-fixture.py`). The simulator and the video renderer share assumptions with the
 analysis code, so they show the algorithms are self-consistent - **not** that they work on real footage.
 
+## Technique analysis (beta)
+
+The dashboard has a **Technique analysis** panel. The user picks what to analyse:
+
+- **Ready stance**: knee bend, forward lean and foot width at the moment the opponent hits.
+- **Contact timing**: whether the ball was hit rising, at the top of the bounce or falling (from the ball track; no video needed).
+- **Swing speed**: peak hand speed relative to the hips, and whether the hand is still accelerating at contact.
+
+For stance and swing the video is sampled only around each hit (about 0.35 s before to 0.2 s after, at 30 Hz) and
+MediaPipe Pose Landmarker (lite) runs in the browser on a crop of each player's half of the picture. Each shot gets
+Ready / Contact / Follow-through keyframes with the skeleton drawn on, and recurring problems (at least half of a
+player's shots) become "What to work on" tips. The model (`public/models/pose_landmarker_lite.task`) and the WASM
+runtime (copied to `public/mediapipe` by `scripts/copy-mediapipe.mjs`) are served from the app, so nothing is uploaded.
+
+Status: the maths is unit-tested with synthetic skeletons, and the browser pipeline was run once on a synthetic clip
+with a photo of a person pasted in (pose found, keyframes and metrics produced). It has **not** been tried on real
+table tennis footage, the thresholds are rules of thumb, and 3D pose from one camera is an estimate.
+
 ## Limitations (read this)
 
 - **No real-footage validation.** Real clips have players, white clothing/shoes, lighting changes and motion blur. The
@@ -86,7 +104,7 @@ analysis code, so they show the algorithms are self-consistent - **not** that th
 
 ## Not implemented (from the original spec)
 
-ONNX/learned ball detector and its runtime integration; MediaPipe pose; RTS smoother (only the alpha-beta tracker);
+ONNX/learned ball detector and its runtime integration; pose-based hitter assignment and stroke classification; RTS smoother (only the alpha-beta tracker);
 installable offline PWA service worker (manifest only); multiple calibration keyframes in the UI (the core supports
 them); batch queue; annotated-video export; auto-scoring, stroke classification, serve analysis, heatmaps beyond the
 landings map, coach voice cues, i18n, cloud sync/comments (Supabase), doubles, two-phone 3D.

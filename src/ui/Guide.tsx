@@ -52,6 +52,7 @@ const STEPS: { title: string; body: React.ReactNode }[] = [
         <li><b>Per-player cards</b>: shots and top speed for each side. Rename the players in Settings.</li>
         <li><b>Landings map</b>: a top-down table showing where each ball bounced.</li>
         <li><b>Video overlay</b>: ball trail, bounce rings and a chip with the speed of each shot.</li>
+        <li><b>Technique analysis</b>: tick ready stance, contact timing and swing speed, then press Analyse technique for per-shot keyframes and tips. Players must be fully in the picture.</li>
         <li>Switch between km/h and mph in Settings, and use <b>Export CSV</b> on the dashboard to keep the numbers.</li>
       </ul>
     ),

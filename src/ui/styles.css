@@ -136,3 +136,23 @@ h2.display { font-size: 30px; margin: 8px 0 12px; text-transform: uppercase; }
 .link { background: none; border: 0; padding: 0; color: var(--a); text-decoration: underline; font-size: 13px; }
 .home-links { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
 @media (max-width: 520px) { .brand { font-size: 17px; letter-spacing: 0.08em; } .nav { gap: 4px; } .chip-btn { padding: 6px 8px; font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap; } }
+
+/* technique panel */
+.technique .muted { color: var(--muted); font-size: 13px; }
+.tchoices { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.tchoice { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; cursor: pointer; }
+.tchoice.off { opacity: 0.5; cursor: not-allowed; }
+.tchoice small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.tchoice input { margin-top: 3px; accent-color: var(--a); }
+.ttip { padding: 10px 12px; border-left: 3px solid var(--b); background: #151a22; border-radius: 0 8px 8px 0; margin-bottom: 8px; font-size: 14px; line-height: 1.45; }
+.tshot { border-top: 1px solid var(--border); padding: 10px 0; }
+.tshot-head { display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+.tshot-head .link { font-size: 14px; font-weight: 600; }
+.tframes { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
+.tframe { background: #000; border: 1px solid var(--border); border-radius: 8px; padding: 0; overflow: hidden; flex: none; position: relative; }
+.tframe img { display: block; height: 150px; width: auto; }
+.tframe span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(0,0,0,.6); padding: 2px 4px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tchip { font-size: 12px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; color: #c7cfda; }
+.tchip b { color: var(--text); }
+.tnote { font-size: 13px; color: #e8d6a0; margin-top: 6px; }
