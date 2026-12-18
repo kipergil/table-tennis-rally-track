@@ -339,3 +339,20 @@ h2.display { font-size: 32px; margin: 4px 0 12px; text-transform: uppercase; lin
   .hero-card { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 16px; padding: 26px 24px; }
   .hero-art { margin-top: 0; }
 }
+
+/* background job + toasts */
+.job-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; min-height: 40px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border2); font-size: 13px; font-weight: 600; }
+.toaster { position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; pointer-events: none; }
+@media (min-width: 821px) { .toaster { left: auto; right: 20px; bottom: auto; top: 20px; width: 380px; } }
+.app.focus .toaster { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.toast { pointer-events: auto; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: #182030; border: 1px solid var(--border2); box-shadow: var(--shadow); animation: toast-in 0.25s ease-out; }
+.toast.ok { border-color: #2c6b50; }
+.toast.error { border-color: #6b2d33; }
+.toast-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #1e2a3c; }
+.toast.ok .toast-icon { background: rgba(111, 214, 160, 0.16); color: var(--ok); }
+.toast.error .toast-icon { background: rgba(255, 107, 107, 0.14); color: var(--danger); }
+.toast-body { display: grid; gap: 2px; min-width: 0; font-size: 13px; color: var(--text2); }
+.toast-body b { color: var(--text); font-size: 14px; }
+.toast-act { min-height: 38px; padding: 8px 12px; font-size: 13px; }
+.toast-x { background: none; border: 0; color: var(--muted); font-size: 20px; width: 32px; height: 32px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

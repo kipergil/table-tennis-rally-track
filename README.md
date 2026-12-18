@@ -115,6 +115,8 @@ with the table end. Unit-tested and checked on the simulator only.
 - WebCodecs path: MP4/MOV only, rotation metadata is not applied, decoding starts at the beginning of the file
   (large `startAt` offsets are skipped, not seeked). Files over ~300 MB are not copied into IndexedDB; re-attach them
   to replay with the overlay.
+- Video analysis runs in the background inside the app (other screens can be opened; a toast offers the results
+  when it finishes), but it stops if the browser tab is closed or reloaded, and browsers slow it down in hidden tabs.
 - Live mode: video/analysis timestamps are aligned approximately (tens of ms) and it was only tested with Chromium's
   fake camera, not on real iOS/Android devices.
 

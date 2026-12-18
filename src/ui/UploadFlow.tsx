@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeTrack } from '../core/analyze';
-import type { Calibration, Player, Session, TrackPoint } from '../core/types';
+import type { Calibration, Player, Session } from '../core/types';
 import { makePlayers, useStore } from '../state/store';
 import { fileFingerprint, findByHash, getVideoBlob } from '../storage';
-import { analyzeVideo, grabFrame, isBlackCanvas, loadVideo, probeVideo, type AnalyzeProgress, type VideoProbe } from '../vision/videoAnalysis';
+import { grabFrame, isBlackCanvas, loadVideo, probeVideo, type VideoProbe } from '../vision/videoAnalysis';
+import { jobPercent, useJob } from '../state/job';
 import { Calibrator } from './Calibrator';
 import { Icon, Stepper, Tile } from './Icon';
 
-type Stage = 'pick' | 'calibrate' | 'analyzing' | 'paused' | 'error';
+type Stage = 'pick' | 'calibrate' | 'error';
 
 export default function UploadFlow() {
   const settings = useStore((s) => s.settings);
-  const persist = useStore((s) => s.persist);
   const open = useStore((s) => s.open);
   const [stage, setStage] = useState<Stage>('pick');
   const [file, setFile] = useState<File | null>(null);
@@ -24,17 +24,15 @@ export default function UploadFlow() {
   const [scrub, setScrub] = useState(0);
   const [trim, setTrim] = useState<[number, number]>([0, 0]);
   const [frame, setFrame] = useState<HTMLCanvasElement | null>(null);
-  const [cal, setCal] = useState<Calibration | null>(null);
-  const [progress, setProgress] = useState<AnalyzeProgress | null>(null);
-  const [partial, setPartial] = useState<TrackPoint[]>([]);
-  const [processedUntil, setProcessedUntil] = useState(0);
   const [names, setNames] = useState<[string, string]>(settings.names);
   const players: Player[] = useMemo(() => makePlayers(names), [names]);
   const videoEl = useRef<HTMLVideoElement | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const [blackFrame, setBlackFrame] = useState(false);
+  const job = useJob((x) => x.job);
+  const { start, pause, resume, cancel, savePartial } = useJob.getState();
+  const owned = useRef(false);
 
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  useEffect(() => () => { if (url && !owned.current) URL.revokeObjectURL(url); }, [url]);
 
   const pickFile = useCallback(async (f: File) => {
     setError('');
@@ -70,69 +68,10 @@ export default function UploadFlow() {
     if (videoEl.current) await drawFrame(videoEl.current, t);
   };
 
-  const buildSession = useCallback(
-    (track: TrackPoint[], c: Calibration, until: number, complete: boolean, prog: AnalyzeProgress | null): Session => {
-      const { events, rallies } = analyzeTrack(track, [c], players);
-      return {
-        id: crypto.randomUUID(),
-        schemaVersion: 1,
-        source: 'upload',
-        title: file?.name ?? 'Uploaded video',
-        createdAt: Date.now(),
-        fileHash: hash,
-        durationSec: probe?.duration,
-        calibrations: [c],
-        players,
-        ballTrack: track,
-        events,
-        rallies,
-        status: complete ? 'complete' : 'partial',
-        processedUntil: until,
-        analysis: { detector: 'classical', fpsAnalysed: prog?.framesPerSec, skippedFrames: prog?.skippedFrames },
-      };
-    },
-    [players, file, hash, probe],
-  );
-
-  const run = useCallback(
-    async (c: Calibration, startAt: number, seed: TrackPoint[]) => {
-      if (!file || !probe) return;
-      setStage('analyzing');
-      abort.current = new AbortController();
-      let lastProg: AnalyzeProgress | null = null;
-      try {
-        const res = await analyzeVideo({
-          url,
-          calibration: c,
-          startAt,
-          endAt: trim[1],
-          seedTrack: seed,
-          analysisWidth: settings.analysisWidth,
-          playbackRate: settings.playbackRate,
-          mode: settings.exact ? 'exact' : 'auto',
-          blob: file,
-          signal: abort.current.signal,
-          onProgress: (p) => { lastProg = p; setProgress(p); },
-          onPartial: (t, until) => { setPartial(t); setProcessedUntil(until); },
-        });
-        setPartial(res.track);
-        setProcessedUntil(res.processedUntil);
-        if (res.completed) {
-          const s = buildSession(res.track, c, res.processedUntil, true, lastProg);
-          const saved = await persist(s, file);
-          open(saved, file);
-        } else setStage('paused');
-      } catch (e) {
-        setError((e as Error).message);
-        setStage('error');
-      }
-    },
-    [file, probe, url, trim, settings, buildSession, persist, open],
-  );
-
+  const partial = job?.partial ?? [];
   const partialAnalysis = useMemo(
-    () => (cal && partial.length > 8 ? analyzeTrack(partial, [cal], players) : { events: [], rallies: [] }),
-    [partial, cal, players],
+    () => (job && job.partial.length > 8 ? analyzeTrack(job.partial, [job.cal], job.players) : { events: [], rallies: [] }),
+    [job?.partial, job?.cal, job?.players],
   );
 
   const confirmCalibration = (corners: Calibration['corners']) => {
@@ -145,17 +84,18 @@ export default function UploadFlow() {
       imageW: probe.width,
       imageH: probe.height,
     };
-    setCal(c);
-    setPartial([]);
-    void run(c, trim[0], []);
+    if (!file) return;
+    owned.current = true;
+    start({ file, url, hash, probe, cal: c, players, trim });
+    setStage('pick');
   };
 
   return (
     <div className="page">
       <h2 className="display">Analyse a video</h2>
-      <Stepper steps={['Video', 'Corners', 'Analyse', 'Results']} current={stage === 'pick' || stage === 'error' ? 0 : stage === 'calibrate' ? 1 : 2} />
+      <Stepper steps={['Video', 'Corners', 'Analyse', 'Results']} current={job ? 2 : stage === 'calibrate' ? 1 : 0} />
 
-      {stage === 'pick' && (
+      {!job && stage === 'pick' && (
         <>
           <label
             className={`drop ${over ? 'over' : ''}`}
@@ -177,14 +117,14 @@ export default function UploadFlow() {
         </>
       )}
 
-      {stage === 'error' && (
+      {!job && stage === 'error' && (
         <>
           <div className="notice error">{error}</div>
           <button className="btn secondary" onClick={() => { setStage('pick'); setError(''); }}>Try another file</button>
         </>
       )}
 
-      {stage === 'calibrate' && probe && frame && (
+      {!job && stage === 'calibrate' && probe && frame && (
         <>
           {existing && (
             <div className="notice">
@@ -221,12 +161,13 @@ export default function UploadFlow() {
         </>
       )}
 
-      {(stage === 'analyzing' || stage === 'paused') && probe && (
+      {job && (
         <>
           {(() => {
-            const done = progress?.t ?? processedUntil;
-            const total = progress?.duration || trim[1] || 1;
-            const pct = Math.min(100, (done / total) * 100);
+            const progress = job.progress;
+            const done = progress?.t ?? job.processedUntil;
+            const total = progress?.duration || job.trim[1] || 1;
+            const pct = jobPercent(job);
             const R = 72;
             const C = 2 * Math.PI * R;
             const shots = partialAnalysis.rallies.reduce((n, r) => n + r.shots.length, 0);
@@ -237,9 +178,9 @@ export default function UploadFlow() {
                   <div className="ring-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Analysis progress">
                     <svg viewBox="0 0 168 168" aria-hidden="true">
                       <circle cx="84" cy="84" r={R} fill="none" stroke="#1b2230" strokeWidth="12" />
-                      <circle cx="84" cy="84" r={R} fill="none" stroke={stage === 'paused' ? '#8691a1' : '#E8A97E'} strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .3s' }} />
+                      <circle cx="84" cy="84" r={R} fill="none" stroke={job.stage === 'analyzing' ? '#E8A97E' : '#8691a1'} strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .3s' }} />
                     </svg>
-                    <div className="ring-txt"><b className="tnum">{Math.round(pct)}%</b><span>{stage === 'analyzing' ? 'Analysing…' : 'Paused'}</span></div>
+                    <div className="ring-txt"><b className="tnum">{Math.round(pct)}%</b><span>{job.stage === 'analyzing' ? 'Analysing…' : job.stage === 'paused' ? 'Paused' : 'Stopped'}</span></div>
                   </div>
                 </div>
                 <div className="progress" aria-hidden="true"><div style={{ width: `${pct}%` }} data-testid="progress-bar" /></div>
@@ -257,7 +198,14 @@ export default function UploadFlow() {
               </>
             );
           })()}
-          {stage === 'analyzing' && <div className="notice warn"><Icon name="info" size={18} /><span>Keep this tab in the foreground: browsers slow down hidden tabs.</span></div>}
+          <div className="info-chips"><span><Icon name="film" size={14} />{job.file.name}</span></div>
+          {job.stage === 'error' && <div className="notice error">{job.error}</div>}
+          {job.stage === 'analyzing' && (
+            <div className="notice ok" data-testid="background-note">
+              <Icon name="info" size={18} />
+              <span>Analysis runs in the background: you can open other screens, and you will get a message when it is done. Keep this browser tab open and visible, because browsers slow down hidden tabs.</span>
+            </div>
+          )}
           {partialAnalysis.rallies.length > 0 && (
             <ul className="rally-list">
               {partialAnalysis.rallies.slice(-5).map((r) => (
@@ -266,22 +214,14 @@ export default function UploadFlow() {
             </ul>
           )}
           <div className="btn-row">
-            {stage === 'analyzing' && <button className="btn secondary" data-testid="pause" onClick={() => abort.current?.abort()}><Icon name="pause" size={18} />Pause</button>}
-            {stage === 'paused' && cal && (
+            {job.stage === 'analyzing' && <button className="btn secondary" data-testid="pause" onClick={pause}><Icon name="pause" size={18} />Pause</button>}
+            {job.stage !== 'analyzing' && (
               <>
-                <button className="btn accent" data-testid="resume" onClick={() => void run(cal, processedUntil, partial)}><Icon name="play" size={18} />Resume</button>
-                <button
-                  className="btn secondary"
-                  onClick={async () => {
-                    if (!file) return;
-                    const s = buildSession(partial, cal, processedUntil, false, progress);
-                    const saved = await persist(s, file);
-                    open(saved, file);
-                  }}
-                >Save partial &amp; view</button>
+                <button className="btn accent" data-testid="resume" onClick={resume}><Icon name="play" size={18} />Resume</button>
+                <button className="btn secondary" onClick={() => void savePartial()}>Save partial &amp; view</button>
               </>
             )}
-            <button className="btn danger" onClick={() => { abort.current?.abort(); setStage('pick'); setProgress(null); setPartial([]); }}>Cancel</button>
+            <button className="btn danger" onClick={() => { cancel(); owned.current = false; setStage('pick'); setFile(null); }}>Cancel</button>
           </div>
         </>
       )}
