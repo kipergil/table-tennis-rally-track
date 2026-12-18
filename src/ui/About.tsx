@@ -33,7 +33,7 @@ const NOT = [
   'It is not an officiating or line-judging tool. Estimates carry error.',
   'Technique analysis (stance, timing, swing speed) is a beta: its ranges are rules of thumb and stroke types are best guesses.',
   'The automatic score depends on the tracking, so check it and correct rallies it got wrong.',
-  'It has been tested on simulated rallies and a synthetic video, not yet on real match footage, so real-world accuracy is still to be measured.',
+  'It has been measured on one real match clip (fixed camera, 120 fps): the ball was followed in about 70% of frames and about half the bounces were found. Everyday phone footage will do worse until a trained ball detector replaces the current one.',
   'It needs a fixed camera that sees the whole table.',
 ];
 

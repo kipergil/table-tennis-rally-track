@@ -25,12 +25,15 @@ export function App() {
   const refresh = useStore((s) => s.refresh);
   const current = useStore((s) => s.current);
   const openDemo = useStore((s) => s.openDemo);
+  const openRealDemo = useStore((s) => s.openRealDemo);
   const debug = useStore((s) => s.settings.debug);
 
   useEffect(() => {
     void refresh();
-    if (new URLSearchParams(location.search).has('demo')) openDemo();
-  }, [refresh, openDemo]);
+    const demo = new URLSearchParams(location.search).get('demo');
+    if (demo === 'real') void openRealDemo();
+    else if (demo !== null) openDemo();
+  }, [refresh, openDemo, openRealDemo]);
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
   // capture flows get the whole screen: no tab bar over the calibration canvas
   const job = useJob((s) => s.job);

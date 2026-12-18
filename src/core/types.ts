@@ -89,4 +89,6 @@ export interface Session {
   /** optional player technique analysis (stance, timing, swing) */
   technique?: TechniqueReport;
   analysis: { detector: string; fpsAnalysed?: number; skippedFrames?: number };
+  /** where third-party footage comes from (shown on the results screen) */
+  credit?: { text: string; url: string; license: string; licenseUrl: string };
 }

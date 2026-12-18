@@ -9,6 +9,7 @@ import {
   sessionToCsv,
 } from '../state/stats';
 import { scoreMatch } from '../core/scoring';
+import type { Session } from '../core/types';
 import { Icon } from './Icon';
 import { Landings } from './Landings';
 import { SpeedChart } from './SpeedChart';
@@ -153,6 +154,7 @@ export function Dashboard() {
         onToggle={toggle}
         showOutline={outline}
       />
+      {session.credit && <Credit c={session.credit} />}
 
       <div className="timeline">
         <div className="track">
@@ -265,9 +267,25 @@ export function Dashboard() {
       </section>
 
       <div className="disclaimer"><Icon name="info" size={14} />Tracked from a single phone video. Speeds and landing spots are estimates.</div>
+      {session.id === 'demo-real' && (
+        <div className="disclaimer" data-testid="real-demo-note">
+          On this clip RallyTrack follows the ball in about 7 of 10 labelled frames and finds about half of the labelled
+          bounces, so some shots are missed or split. Shown as analysed, with no hand corrections.
+        </div>
+      )}
       <div className="disclaimer">
         Session: {summary.rallies} rallies · {summary.shots} shots · top {fmtSpeed(summary.topSpeed, mph)} {unit} · longest rally {summary.longest} shots · detector: {session.analysis.detector}
       </div>
     </>
+  );
+}
+
+function Credit({ c }: { c: NonNullable<Session['credit']> }) {
+  return (
+    <div className="credit" data-testid="credit">
+      <span>{c.text}</span>
+      <a href={c.url} target="_blank" rel="noreferrer">Source</a>
+      <a href={c.licenseUrl} target="_blank" rel="noreferrer">{c.license}</a>
+    </div>
   );
 }

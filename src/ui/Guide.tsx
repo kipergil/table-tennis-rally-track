@@ -22,7 +22,8 @@ const STEPS: { title: string; body: React.ReactNode }[] = [
       <ul>
         <li><b>Analyse a video</b>: pick an MP4, MOV or WebM from your phone or computer. MP4/MOV is analysed fastest.</li>
         <li><b>Live camera</b>: records and analyses at the same time. Allow camera access when asked (it needs HTTPS).</li>
-        <li><b>Demo</b>: opens the dashboard with simulated rallies so you can look around first.</li>
+        <li><b>Real match demo</b>: a 30-second clip of a real match, analysed by RallyTrack, with its mistakes left in.</li>
+        <li><b>Simulated demo</b>: opens the dashboard with simulated rallies so you can look around first.</li>
       </ul>
     ),
   },
@@ -73,7 +74,7 @@ const TIPS = [
 
 export function Guide() {
   const setView = useStore((s) => s.setView);
-  const openDemo = useStore((s) => s.openDemo);
+  const openRealDemo = useStore((s) => s.openRealDemo);
   return (
     <div className="page prose" data-testid="guide-page">
       <div className="label" style={{ marginBottom: 6 }}>How to use</div>
@@ -96,12 +97,13 @@ export function Guide() {
       </ul>
       <div className="notice warn"><Icon name="info" size={18} /><span>
         Speeds and landing spots are <b>estimates</b> from a single camera, good to a few percent on clean simulated footage.
-        They have not yet been validated on real match recordings, so treat them as guidance, not officiating.
+        On one real match clip the ball was followed in about 70% of frames and about half the bounces were found,
+        so expect missed or split shots and treat the numbers as guidance, not officiating.
       </span></div>
       <div className="btn-row">
         <button className="btn accent" onClick={() => setView('upload')}><Icon name="upload" size={18} />Analyse a video</button>
         <button className="btn secondary" onClick={() => setView('live')}><Icon name="camera" size={18} />Live camera</button>
-        <button className="btn secondary" onClick={openDemo}><Icon name="play" size={18} />Try the demo</button>
+        <button className="btn secondary" onClick={() => void openRealDemo()}><Icon name="play" size={18} />Real match demo</button>
         <button className="btn secondary" onClick={() => setView('about')}><Icon name="info" size={18} />Who is it for?</button>
       </div>
     </div>

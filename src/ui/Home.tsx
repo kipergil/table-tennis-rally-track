@@ -29,10 +29,11 @@ function HeroArt() {
   );
 }
 
-const ACTIONS: { id: string; icon: IconName; title: string; text: string; tone: string; act: 'upload' | 'live' | 'demo' }[] = [
+const ACTIONS: { id: string; icon: IconName; title: string; text: string; tone: string; act: 'upload' | 'live' | 'demo' | 'real' }[] = [
   { id: 'go-upload', icon: 'upload', title: 'Analyse a video', text: 'Upload MP4, MOV or WebM. Best results at 60 fps or slow-motion.', tone: 'a', act: 'upload' },
   { id: 'go-live', icon: 'camera', title: 'Live camera', text: 'Record and analyse at the table with the phone on a tripod.', tone: 'b', act: 'live' },
-  { id: 'go-demo', icon: 'play', title: 'Try the demo', text: 'Explore the dashboard with simulated rallies. No camera needed.', tone: 'n', act: 'demo' },
+  { id: 'go-real-demo', icon: 'play', title: 'Real match demo', text: 'A 30 s clip of a real match, analysed by RallyTrack. Downloads 4.7 MB.', tone: 'n', act: 'real' },
+  { id: 'go-demo', icon: 'play', title: 'Simulated demo', text: 'Explore the dashboard with simulated rallies. No camera needed.', tone: 'n', act: 'demo' },
 ];
 
 function SessionCard({ s, mph }: { s: Session; mph: boolean }) {
@@ -84,6 +85,8 @@ export function Home() {
   const sessions = useStore((s) => s.sessions);
   const setView = useStore((s) => s.setView);
   const openDemo = useStore((s) => s.openDemo);
+  const openRealDemo = useStore((s) => s.openRealDemo);
+  const realDemo = useStore((s) => s.realDemo);
   const mph = useStore((s) => s.settings.mph);
   const totals = sessions.reduce(
     (a, s) => {
@@ -106,11 +109,17 @@ export function Home() {
 
       <div className="action-grid">
         {ACTIONS.map((a) => (
-          <button key={a.id} className={`action tone-${a.tone}`} data-testid={a.id} onClick={() => (a.act === 'demo' ? openDemo() : setView(a.act))}>
+          <button
+            key={a.id}
+            className={`action tone-${a.tone}`}
+            data-testid={a.id}
+            disabled={a.act === 'real' && realDemo === 'loading'}
+            onClick={() => (a.act === 'demo' ? openDemo() : a.act === 'real' ? void openRealDemo() : setView(a.act))}
+          >
             <span className="action-icon"><Icon name={a.icon} size={24} /></span>
             <span className="action-txt">
               <strong>{a.title}</strong>
-              <span>{a.text}</span>
+              <span>{a.act === 'real' && realDemo === 'loading' ? 'Downloading the clip…' : a.text}</span>
             </span>
             <Icon name="chevronR" className="action-go" />
           </button>
