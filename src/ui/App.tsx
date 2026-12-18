@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from '../state/store';
+import { About } from './About';
 import { Dashboard } from './Dashboard';
+import { Guide } from './Guide';
 import { Home } from './Home';
 import { Settings } from './Settings';
 
@@ -26,12 +28,16 @@ export function App() {
         <div className="brand">Rally<b>Track</b></div>
         <div className="nav">
           <button className="chip-btn" aria-current={view === 'home'} onClick={() => setView('home')}>Home</button>
+          <button className="chip-btn" aria-current={view === 'guide'} onClick={() => setView('guide')}>Guide</button>
+          <button className="chip-btn" aria-current={view === 'about'} onClick={() => setView('about')}>About</button>
           <button className="chip-btn" aria-current={view === 'settings'} onClick={() => setView('settings')}>Settings</button>
         </div>
       </div>
       {view === 'replay' && current ? <Dashboard key={current.id} /> : null}
       {view === 'home' && <Home />}
       {view === 'settings' && <Settings />}
+      {view === 'guide' && <Guide />}
+      {view === 'about' && <About />}
       <Suspense fallback={<div className="page">Loading…</div>}>
         {view === 'upload' && <UploadFlow />}
         {view === 'live' && <LiveFlow />}

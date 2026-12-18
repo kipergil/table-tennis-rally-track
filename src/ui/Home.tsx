@@ -28,6 +28,11 @@ export function Home() {
           <span>Explore the dashboard with simulated rallies. No camera needed.</span>
         </button>
       </div>
+      <p className="home-links">
+        <button className="link" onClick={() => setView('guide')} data-testid="go-guide">How to use it</button>
+        <span> · </span>
+        <button className="link" onClick={() => setView('about')} data-testid="go-about">Who is it for and what problems it solves</button>
+      </p>
       <div className="label">Sessions</div>
       {sessions.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 14 }}>No sessions yet. Everything is stored on this device only.</p>}
       {sessions.map((s) => {

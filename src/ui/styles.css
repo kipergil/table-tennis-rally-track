@@ -118,3 +118,21 @@ h2.display { font-size: 30px; margin: 8px 0 12px; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @keyframes pulse { 0%,100% { r: 3.4; opacity: 1 } 50% { r: 5.2; opacity: .55 } }
 .pulse { animation: pulse 1.2s ease-in-out infinite; }
+
+/* guide + about pages */
+.prose h3 { margin: 0 0 6px; font-size: 22px; text-transform: uppercase; letter-spacing: 0.04em; }
+.prose p, .prose li { font-size: 14px; line-height: 1.55; color: #c7cfda; }
+.prose .lead { font-size: 16px; color: var(--text); max-width: 56ch; }
+.prose .muted { color: var(--muted); font-size: 13px; }
+.prose ul { margin: 0; padding-left: 18px; }
+.prose li + li { margin-top: 4px; }
+.steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.step { display: grid; grid-template-columns: 40px 1fr; gap: 12px; }
+.step-n { font-size: 40px; line-height: 1; color: var(--b); }
+.tips { margin: 0; padding: 14px 16px 14px 34px; }
+.how { margin: 0; padding: 14px 16px 14px 34px; }
+.grid-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.grid-cards p { margin: 0; }
+.link { background: none; border: 0; padding: 0; color: var(--a); text-decoration: underline; font-size: 13px; }
+.home-links { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+@media (max-width: 520px) { .brand { font-size: 17px; letter-spacing: 0.08em; } .nav { gap: 4px; } .chip-btn { padding: 6px 8px; font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap; } }

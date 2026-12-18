@@ -4,7 +4,7 @@ import { simulateMatch } from '../core/sim';
 import type { Player, Session } from '../core/types';
 import { deleteSession, listSessions, saveSession } from '../storage';
 
-export type View = 'home' | 'live' | 'upload' | 'replay' | 'settings';
+export type View = 'home' | 'live' | 'upload' | 'replay' | 'settings' | 'guide' | 'about';
 
 export interface Settings {
   fovDeg: number;
