@@ -1,0 +1,108 @@
+# RallyTrack
+
+Table-tennis analysis from **one phone camera**, in the browser. Analyse a **live camera** feed or an **uploaded video**
+and get rallies, rally time, shots per player, estimated shot speeds and landing spots on a dashboard.
+Everything runs on-device: no video is uploaded anywhere.
+
+> **Status: working prototype.** The full pipeline (calibration → ball tracking → bounce/hit/rally logic →
+> 3D ballistic speed estimate → dashboard) runs end to end and is tested on simulated and synthetic video.
+> It has **not been validated on real match footage** - see [Limitations](#limitations-read-this).
+
+## Quick start
+
+```bash
+npm install
+npm run dev          # http://localhost:5173  (camera needs HTTPS or localhost)
+npm test             # unit tests (geometry, ballistic fit, events, rallies, tracker, stats)
+npm run build        # type-check + production build
+npm run e2e          # Playwright end-to-end tests (needs a Chromium; see below)
+```
+
+Open `/?demo=1` to explore the dashboard with simulated rallies, no camera or video needed.
+
+To run Playwright with a pre-installed Chromium: `CHROMIUM_PATH=/path/to/chrome npm run e2e`
+(otherwise `npx playwright install chromium` first).
+
+Phone testing: `npm run dev -- --host`, then expose it over HTTPS (e.g. a tunnel) - mobile browsers only
+allow camera access on secure origins.
+
+## How it works
+
+1. **Calibration**: you tap the 4 table corners (order: Player A's left, A's right, B's right, B's left, as seen by A
+   looking at the net). A normalised-DLT homography maps image ↔ table plane; assuming a field of view (default 63°)
+   the camera pose is recovered, so any pixel becomes a 3D ray.
+2. **Ball detection** (`src/vision/classical.ts`, in a Web Worker): frame differencing restricted to white/orange
+   pixels inside a table-region ROI, connected components filtered by size/shape.
+3. **Tracking** (`src/vision/tracker.ts`): gated alpha-beta tracker, tolerant of racket-hit reversals and short gaps.
+4. **Events** (`src/core/events.ts`): sharp velocity changes ("kinks") are candidates. Arcs on both sides are fitted as
+   3D ballistic trajectories; if the ball can be at table height with a vertical flip it is a **bounce**, otherwise a
+   **racket hit** (hitter = direction of travel). Landing = homography of the bounce pixel (exact on the table plane).
+5. **Rallies** (`src/core/rally.ts`): state machine (serve → shots → double bounce / timeout / own-half bounce).
+6. **Speed** (`src/core/ballistic.ts`): per shot, a Levenberg-Marquardt fit of a gravity-only 3D arc from hit to first
+   bounce, minimising reprojection error with the bounce pinned to the table surface. Gravity gives metric scale.
+   Falls back to a plane-projected average speed (marked `planar`) if the fit is poor.
+7. **Video input**: MP4/MOV are decoded with **WebCodecs** + mp4box.js (every frame, true timestamps, faster than
+   real time). Other containers (e.g. WebM) fall back to real-time playback; an "Exact" mode steps frame by frame.
+
+Dashboard: rally n/N, rally time, shots, top speed, per-player cards, top-down landings map (dots coloured by who hit
+the ball), timeline with rally markers, prev/next rally, JSON/CSV export, local comments.
+Header SPEED = the fastest shot of the selected rally; the on-video chip shows each shot's speed after the hit.
+
+## Camera placement (matters a lot)
+
+Tripod/stand, landscape, **slightly elevated and to the side** of the table so both ends and both players are in view.
+60 fps or higher (iPhone slow-mo clips work well). Avoid end-on views: vertical ball motion then aliases into
+table-length motion and event detection degrades sharply (see numbers below).
+
+## Measured results (honest)
+
+| Test | Result |
+|---|---|
+| Simulator, side camera, 60 fps, 0.8 px noise (12 seeds × 4 rallies) | shot recall 0.92, precision 1.00, median speed error 0.9 %, median landing error 3.1 cm |
+| Same with 2 px corner-tap error | recall 0.92, median speed error 1.2 % |
+| Simulator, **end-on** camera | recall 0.37, precision 0.66, median speed error 11 % → not supported |
+| Synthetic video (VP9 MP4 rendered from the simulator, with sensor noise and a moving white distractor) → WebCodecs → classical detector → pipeline | ball recall 0.93, **3/3 rallies, 9/10 shots**, rally top speeds 23 / 26 / 22 km/h vs truth 22.0 / 26.0 / 22.1; 8.6 s to analyse an 18 s clip (headless Chromium) |
+| Same clip through the real-time playback fallback | 8–17 % of frames dropped by the browser, ball recall 0.48–0.81 depending on the run |
+
+These come from `npm test` (simulator) and `npm run e2e` (synthetic video, fixtures in `e2e/fixtures`, regenerated with
+`scripts/export-sim.ts` + `scripts/render-fixture.py`). The simulator and the video renderer share assumptions with the
+analysis code, so they show the algorithms are self-consistent - **not** that they work on real footage.
+
+## Limitations (read this)
+
+- **No real-footage validation.** Real clips have players, white clothing/shoes, lighting changes and motion blur. The
+  classical detector will be much weaker there than on the clean synthetic video. A trained detector is the main
+  missing piece; `training/` has an *untested* scaffold and nothing is wired to the app. No model is shipped.
+- **Speeds and landings are estimates** from a single camera: they depend on the 4 corner taps, the assumed field of
+  view (Settings) and 1-2 frame timing errors. The fallback `planar` speed is only approximate.
+- The serve toss near its apex barely moves, so the classical detector can miss it (then the serve hit can be missed).
+- Missed hits can split one rally into two (rally count ran ~15 % high in simulation).
+- No player pose tracking: name tags sit at the table ends, not on the players; the hitter is inferred from the ball.
+- WebCodecs path: MP4/MOV only, rotation metadata is not applied, decoding starts at the beginning of the file
+  (large `startAt` offsets are skipped, not seeked). Files over ~300 MB are not copied into IndexedDB; re-attach them
+  to replay with the overlay.
+- Live mode: video/analysis timestamps are aligned approximately (tens of ms) and it was only tested with Chromium's
+  fake camera, not on real iOS/Android devices.
+
+## Not implemented (from the original spec)
+
+ONNX/learned ball detector and its runtime integration; MediaPipe pose; RTS smoother (only the alpha-beta tracker);
+installable offline PWA service worker (manifest only); multiple calibration keyframes in the UI (the core supports
+them); batch queue; annotated-video export; auto-scoring, stroke classification, serve analysis, heatmaps beyond the
+landings map, coach voice cues, i18n, cloud sync/comments (Supabase), doubles, two-phone 3D.
+
+## Deploy
+
+Static site. `vercel.json` and `public/_headers` set COOP/COEP (needed later for multithreaded WASM). Build with
+`npm run build` and deploy `dist/`. Serve over HTTPS.
+
+## Layout
+
+```
+src/core     geometry, ballistic fit, events, rally logic, simulator (pure TypeScript, unit-tested)
+src/vision   classical detector, tracker, worker, frame analyzer, WebCodecs + playback video analysis
+src/state    zustand store, stats/CSV helpers
+src/ui       dashboard, stage overlay, landings, calibrator, upload + live flows, settings
+tests/       vitest unit tests      e2e/  Playwright tests + synthetic fixtures
+scripts/     fixture generation     training/  untested detector-training scaffold
+```
