@@ -145,6 +145,10 @@ export function detectEvents(
           const pa = velocity(plane, i, Math.min(seg.length - 1, i + K), seg);
           hitter = pa.y > 0 ? 'A' : 'B';
         }
+        // well behind an end line, the player at that end is the hitter, whatever the (noisy)
+        // fitted direction says
+        if (pos.y < -0.15) hitter = 'A';
+        else if (pos.y > TABLE_L + 0.15) hitter = 'B';
         events.push({ t, type: 'hit', hitter });
       } else if (
         pos.x > -margin &&

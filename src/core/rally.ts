@@ -68,6 +68,13 @@ export function buildRallies(
       }
       const last = shots[shots.length - 1];
       if (e.t - last.t < minHitGap) continue;
+      if (e.hitter === last.hitter && !last.landing && !sawOwnSideBounce) {
+        // same player again with no bounce in between: one stroke seen as several kinks (the
+        // ball meeting hand and racket, or tracking jitter). Keep the later one: the contact.
+        last.t = e.t;
+        lastActivity = e.t;
+        continue;
+      }
       if (e.hitter === last.hitter) {
         // same side hits twice: previous rally is over, this is a new serve
         end(lastActivity);

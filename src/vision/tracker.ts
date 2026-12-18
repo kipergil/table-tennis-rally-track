@@ -13,6 +13,12 @@ export interface TrackerOptions {
   /** max plausible speed in px/s (analysis resolution), used to confirm new tracks */
   maxSpeedPxS?: number;
   maxMisses?: number;
+  /**
+   * A ball in play is never slow for long. Tracks slower than this (px/s, analysis resolution)
+   * for `slowFrames` frames are dropped: they are heads, hands or shirts, not the ball.
+   */
+  minSpeedPxS?: number;
+  slowFrames?: number;
 }
 
 /**
@@ -30,11 +36,16 @@ export class BallTracker {
   private readonly minGate: number;
   private readonly maxSpeed: number;
   private readonly maxMisses: number;
+  private readonly minSpeed: number;
+  private readonly slowFrames: number;
+  private slow = 0;
 
   constructor(opts: TrackerOptions = {}) {
     this.minGate = opts.minGate ?? 28;
     this.maxSpeed = opts.maxSpeedPxS ?? 6000;
     this.maxMisses = opts.maxMisses ?? 10;
+    this.minSpeed = opts.minSpeedPxS ?? 0;
+    this.slowFrames = opts.slowFrames ?? 5;
   }
 
   reset() {
@@ -77,6 +88,14 @@ export class BallTracker {
         const pt = { t, x: best.x, y: best.y, conf: best.score };
         this.last = pt;
         this.misses = 0;
+        if (Math.hypot(this.vx, this.vy) < this.minSpeed) {
+          if (++this.slow >= this.slowFrames) {
+            this.active = false;
+            this.pending = null;
+            this.slow = 0;
+            return [];
+          }
+        } else this.slow = 0;
         return [pt];
       }
       this.misses++;
@@ -94,7 +113,7 @@ export class BallTracker {
       let bestD = Infinity;
       for (const c of candidates) {
         const d = Math.hypot(c.x - this.pending.x, c.y - this.pending.y);
-        if (d / dt <= this.maxSpeed && d >= 1 && d < bestD) {
+        if (d / dt <= this.maxSpeed && d / dt >= this.minSpeed && d >= 1 && d < bestD) {
           bestD = d;
           best = c;
         }
@@ -107,6 +126,7 @@ export class BallTracker {
         this.last = second;
         this.active = true;
         this.misses = 0;
+        this.slow = 0;
         this.pending = null;
         return [first, second];
       }

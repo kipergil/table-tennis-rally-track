@@ -36,7 +36,7 @@ export class FrameAnalyzer {
   readonly aw: number;
   readonly ah: number;
   private readonly worker: Worker;
-  private readonly tracker = new BallTracker();
+  private readonly tracker: BallTracker;
   private readonly roi: Roi;
   private readonly toNative: number;
   private seq = 0;
@@ -56,6 +56,8 @@ export class FrameAnalyzer {
     this.aw = Math.round(targetW);
     this.ah = Math.round((targetW * cal.imageH) / cal.imageW);
     this.toNative = cal.imageW / this.aw;
+    // a ball in play moves faster than ~350 px/s at 960 px wide; heads and hands mostly don't
+    this.tracker = new BallTracker({ minSpeedPxS: (350 * this.aw) / 960 });
     this.roi = roiFromCalibration(cal, 1 / this.toNative);
     this.worker = new Worker(new URL('./detector.worker.ts', import.meta.url), { type: 'module' });
     this.worker.onmessage = (ev: MessageEvent<WorkerOut>) => this.onResult(ev.data);
