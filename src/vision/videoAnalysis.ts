@@ -34,12 +34,82 @@ export async function probeVideo(url: string): Promise<VideoProbe> {
   return out;
 }
 
-export function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
+export function seekTo(v: HTMLVideoElement, t: number, timeoutMs = 4000): Promise<void> {
   return new Promise((resolve) => {
     if (Math.abs(v.currentTime - t) < 1e-3 && v.readyState >= 2) return resolve();
-    v.onseeked = () => resolve();
+    const done = () => {
+      clearTimeout(timer);
+      v.removeEventListener('seeked', done);
+      resolve();
+    };
+    // Some browsers never fire `seeked` when the target equals the current time or the media is not loaded yet.
+    const timer = setTimeout(done, timeoutMs);
+    v.addEventListener('seeked', done);
     v.currentTime = t;
   });
+}
+
+/** Resolve once the element has decoded data for the current position (readyState >= 2). */
+function whenHasData(v: HTMLVideoElement, timeoutMs = 4000): Promise<void> {
+  return new Promise((resolve) => {
+    if (v.readyState >= 2) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      v.removeEventListener('loadeddata', done);
+      v.removeEventListener('canplay', done);
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    v.addEventListener('loadeddata', done);
+    v.addEventListener('canplay', done);
+    // Mobile browsers ignore preload on detached elements; a muted play/pause nudges them to decode a frame.
+    void v.play().then(() => v.pause()).catch(() => undefined);
+  });
+}
+
+/** True when a canvas is (almost) entirely black, i.e. no real picture was decoded. */
+export function isBlackCanvas(c: HTMLCanvasElement): boolean {
+  const w = 48;
+  const h = Math.max(1, Math.round((48 * c.height) / c.width));
+  const t = document.createElement('canvas');
+  t.width = w;
+  t.height = h;
+  const ctx = t.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(c, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let max = 0;
+  for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+  return max < 12;
+}
+
+/**
+ * Grab a picture at time `t`. Waits for decoded data and a presented frame, and if the result is black (typical for
+ * the very first frame of phone recordings, or a seek that landed before the first frame) retries a little later.
+ */
+export async function grabFrame(v: HTMLVideoElement, t: number, maxWidth = 1280): Promise<HTMLCanvasElement> {
+  await whenHasData(v);
+  const dur = isFinite(v.duration) ? v.duration : 0;
+  const cw = Math.min(v.videoWidth, maxWidth);
+  const ch = Math.round((cw * v.videoHeight) / v.videoWidth);
+  const c = document.createElement('canvas');
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext('2d')!;
+  const clamp = (x: number) => Math.min(Math.max(x, 0), Math.max(dur - 0.05, 0));
+  const candidates = [t, t + 0.1, t + 0.3, t + 0.7, t + 1.5, dur * 0.25, dur * 0.5].map(clamp);
+  for (const at of candidates) {
+    // nudge off the exact start: seeking to 0 on an already-at-0 element does nothing and shows no frame
+    await seekTo(v, at === 0 ? 0.04 : at);
+    await new Promise<void>((res) => {
+      const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback;
+      const timer = setTimeout(res, 300);
+      if (rvfc) rvfc.call(v, () => { clearTimeout(timer); res(); });
+      else requestAnimationFrame(() => { clearTimeout(timer); res(); });
+    });
+    ctx.drawImage(v, 0, 0, cw, ch);
+    if (!isBlackCanvas(c)) return c;
+  }
+  return c; // genuinely black clip: return it, the UI explains
 }
 
 export interface AnalyzeProgress {

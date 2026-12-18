@@ -79,7 +79,7 @@ input { font: inherit; color: inherit; }
 /* generic */
 .page { padding: 16px; }
 h2.display { font-size: 30px; margin: 8px 0 12px; text-transform: uppercase; }
-.btn { background: var(--text); color: #0b0e13; border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 600; }
+.btn { touch-action: manipulation; background: var(--text); color: #0b0e13; border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 600; }
 .btn.secondary { background: transparent; color: var(--text); border: 1px solid #3a4454; }
 .btn.danger { background: transparent; color: var(--danger); border: 1px solid #5a2f35; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }

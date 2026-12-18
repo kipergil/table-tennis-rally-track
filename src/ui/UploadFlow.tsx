@@ -3,7 +3,7 @@ import { analyzeTrack } from '../core/analyze';
 import type { Calibration, Player, Session, TrackPoint } from '../core/types';
 import { makePlayers, useStore } from '../state/store';
 import { fileFingerprint, findByHash, getVideoBlob } from '../storage';
-import { analyzeVideo, loadVideo, probeVideo, seekTo, type AnalyzeProgress, type VideoProbe } from '../vision/videoAnalysis';
+import { analyzeVideo, grabFrame, isBlackCanvas, loadVideo, probeVideo, type AnalyzeProgress, type VideoProbe } from '../vision/videoAnalysis';
 import { Calibrator } from './Calibrator';
 
 type Stage = 'pick' | 'calibrate' | 'analyzing' | 'paused' | 'error';
@@ -31,6 +31,7 @@ export default function UploadFlow() {
   const players: Player[] = useMemo(() => makePlayers(names), [names]);
   const videoEl = useRef<HTMLVideoElement | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const [blackFrame, setBlackFrame] = useState(false);
 
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
@@ -58,13 +59,8 @@ export default function UploadFlow() {
   }, []);
 
   async function drawFrame(v: HTMLVideoElement, t: number) {
-    await seekTo(v, t);
-    const cw = Math.min(v.videoWidth, 1280);
-    const ch = Math.round((cw * v.videoHeight) / v.videoWidth);
-    const c = document.createElement('canvas');
-    c.width = cw;
-    c.height = ch;
-    c.getContext('2d')!.drawImage(v, 0, 0, cw, ch);
+    const c = await grabFrame(v, t);
+    setBlackFrame(isBlackCanvas(c));
     setFrame(c);
   }
 
@@ -195,6 +191,7 @@ export default function UploadFlow() {
             <label className="label">Frame: {scrub.toFixed(1)} s</label>
             <input type="range" min={0} max={probe.duration} step={0.1} value={scrub} onChange={(e) => void onScrub(parseFloat(e.target.value))} />
           </div>
+          {blackFrame && <div className="notice warn">This frame looks black. Move the Frame slider to a moment where the table is visible. If every frame is black, the browser could not decode this video: re-export it as H.264 MP4 and try again.</div>}
           <Calibrator frame={frame} fovDeg={settings.fovDeg} onConfirm={confirmCalibration} />
           <div className="field">
             <label className="label">Trim (seconds): analyse from / to</label>

@@ -115,6 +115,9 @@ export function Calibrator({ frame, initial, onConfirm }: Props) {
   };
   const onUp = () => { setDrag(null); setLoupe(null); };
 
+  const undo = () => { setDrag(null); setLoupe(null); setPts((arr) => arr.slice(0, -1)); };
+  const reset = () => { setDrag(null); setLoupe(null); setPts([]); };
+
   const ok = validCorners(pts, W, H);
   const next = Math.min(pts.length, 3);
   const mini = [
@@ -156,8 +159,8 @@ export function Calibrator({ frame, initial, onConfirm }: Props) {
       </div>
       {pts.length === 4 && !ok && <div className="notice error">The corners don't form a sensible table shape. Check the order (A-left, A-right, B-right, B-left) and drag points to fix.</div>}
       <div className="btn-row">
-        <button className="btn secondary" onClick={() => setPts(pts.slice(0, -1))} disabled={!pts.length}>Undo</button>
-        <button className="btn secondary" onClick={() => setPts([])} disabled={!pts.length}>Reset</button>
+        <button type="button" className="btn secondary" onClick={undo} disabled={!pts.length}>Undo</button>
+        <button type="button" className="btn secondary" onClick={reset} disabled={!pts.length}>Reset</button>
         <button className="btn" disabled={!ok} onClick={() => onConfirm(pts as Calibration['corners'])} data-testid="calib-confirm">Confirm calibration</button>
       </div>
     </div>
