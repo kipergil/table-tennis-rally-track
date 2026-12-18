@@ -3,6 +3,7 @@ import { strokeBreakdown, type ShotTechnique, type StrokeResult, type TechniqueO
 import { fmtSpeed } from '../state/stats';
 import type { Rally, Session } from '../core/types';
 import { useStore } from '../state/store';
+import { Icon } from './Icon';
 import type { TechniqueProgress } from '../vision/techniqueAnalysis';
 
 interface Props {
@@ -55,7 +56,7 @@ function ShotRow({ s, n, name, color, onSeek }: { s: ShotTechnique; n: number; n
         {s.swing && <span className="tchip">Hand speed <b>{s.swing.peakHandSpeed.toFixed(1)}</b> m/s</span>}
         {!s.timing && !s.stance && !s.swing && !s.stroke && <span className="muted">Nothing could be measured for this shot.</span>}
       </div>
-      {s.notes.map((t) => <div className="tnote" key={t}>{t}</div>)}
+      {s.notes.map((t) => <div className="tnote" key={t}><Icon name="sparkle" size={14} /><span>{t}</span></div>)}
     </div>
   );
 }
@@ -111,7 +112,7 @@ export function Technique({ session, video, rally, onSeek }: Props) {
         })}
       </div>
       <div className="btn-row">
-        {!busy && <button className="btn" disabled={!hasShots || !anySelected} onClick={run} data-testid="technique-run">{report ? 'Analyse again' : 'Analyse technique'}</button>}
+        {!busy && <button className="btn accent" disabled={!hasShots || !anySelected} onClick={run} data-testid="technique-run"><Icon name="sparkle" size={18} />{report ? 'Analyse again' : 'Analyse technique'}</button>}
         {busy && <button className="btn secondary" onClick={() => abort.current?.abort()}>Cancel</button>}
       </div>
       {busy && (
@@ -130,7 +131,7 @@ export function Technique({ session, video, rally, onSeek }: Props) {
             const p = player(t.side);
             return (
               <div className="ttip" key={t.side + t.text}>
-                <b style={{ color: p?.color }}>{p?.name}</b> · {t.count} of {t.of} shots
+                <b style={{ color: p?.color }}>{p?.name}</b> <span className="badge">{t.count} of {t.of} shots</span>
                 <div>{t.text}</div>
               </div>
             );
@@ -145,9 +146,16 @@ export function Technique({ session, video, rally, onSeek }: Props) {
                   <div className="tstrokes" key={p.id}>
                     <b style={{ color: p.color }}>{p.name}</b>
                     {bd[p.side].length === 0 && <span className="muted"> none classified</span>}
-                    {bd[p.side].map((g) => (
-                      <span className="tchip" key={`${g.wing}-${g.type}`}>{strokeLabel(g)} <b>×{g.count}</b>{g.avgKmh !== null ? ` · avg ${fmtSpeed(g.avgKmh, mph)} ${mph ? 'mph' : 'km/h'}` : ''}</span>
-                    ))}
+                    {bd[p.side].map((g) => {
+                      const most = Math.max(...bd[p.side].map((x) => x.count));
+                      return (
+                        <div className="sbar" key={`${g.wing}-${g.type}`}>
+                          <span>{strokeLabel(g)}{g.avgKmh !== null ? <span className="muted"> · {fmtSpeed(g.avgKmh, mph)} {mph ? 'mph' : 'km/h'}</span> : ''}</span>
+                          <div className="track"><div style={{ width: `${(g.count / most) * 100}%`, background: p.color }} /></div>
+                          <span className="n tnum">×{g.count}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 ))}
               </div>

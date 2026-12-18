@@ -5,6 +5,7 @@ import { makePlayers, useStore } from '../state/store';
 import { fmtSpeed } from '../state/stats';
 import { FrameAnalyzer } from '../vision/frameAnalyzer';
 import { Calibrator } from './Calibrator';
+import { Icon, Stepper, Tile } from './Icon';
 
 type Stage = 'start' | 'preview' | 'calibrate' | 'ready' | 'running' | 'saving' | 'error';
 
@@ -171,12 +172,19 @@ export default function LiveFlow() {
   return (
     <div className="page">
       <h2 className="display">Live camera</h2>
+      <Stepper steps={['Camera', 'Corners', 'Record', 'Results']} current={stage === 'start' || stage === 'error' || stage === 'preview' ? 0 : stage === 'calibrate' ? 1 : 2} />
       {stage === 'start' && (
         <>
-          <div className="notice">
-            Put the phone on a tripod in landscape, slightly elevated and to the side of the table, so both players and the whole table are in view. 60 fps is best. Video never leaves your device.
+          <div className="card">
+            <div className="label" style={{ marginBottom: 8 }}>Before you start</div>
+            <ul className="checklist" style={{ margin: 0 }}>
+              <li><Icon name="check" size={18} />Phone on a tripod, in landscape, slightly above the table</li>
+              <li><Icon name="check" size={18} />Both players and the whole table in view</li>
+              <li><Icon name="check" size={18} />60 fps if your phone offers it; good, even light</li>
+              <li><Icon name="check" size={18} />The video never leaves your device</li>
+            </ul>
           </div>
-          <button className="btn" data-testid="start-camera" onClick={() => void startCamera()}>Start camera</button>
+          <div className="btn-row"><button className="btn accent big block" data-testid="start-camera" onClick={() => void startCamera()}><Icon name="camera" />Start camera</button></div>
         </>
       )}
       {stage === 'error' && (
@@ -185,33 +193,36 @@ export default function LiveFlow() {
           <button className="btn secondary" onClick={() => setStage('start')}>Back</button>
         </>
       )}
-      <video ref={videoRef} className="live-video" playsInline muted style={{ display: ['preview', 'ready', 'running'].includes(stage) ? 'block' : 'none' }} />
+      <div className="live-wrap" style={{ display: ['preview', 'ready', 'running'].includes(stage) ? 'block' : 'none' }}>
+        <video ref={videoRef} className="live-video" playsInline muted />
+        {stage === 'running' && <span className="rec"><i />REC</span>}
+      </div>
       {stage === 'preview' && (
         <>
-          <div className="notice">Camera: {info}</div>
-          <button className="btn" data-testid="calibrate" onClick={grabFrame}>Calibrate table</button>
+          <div className="info-chips"><span><Icon name="camera" size={14} />{info}</span></div>
+          <div className="btn-row"><button className="btn accent big block" data-testid="calibrate" onClick={grabFrame}><Icon name="corners" />Calibrate table</button></div>
         </>
       )}
       {stage === 'calibrate' && frame && <Calibrator frame={frame} fovDeg={settings.fovDeg} onConfirm={confirmCal} />}
       {stage === 'ready' && (
         <div className="btn-row">
-          <button className="btn" data-testid="start-run" onClick={() => void startRun()}>Start analysing &amp; recording</button>
-          <button className="btn secondary" onClick={() => setStage('preview')}>Recalibrate</button>
+          <button className="btn accent big" data-testid="start-run" onClick={() => void startRun()}><Icon name="play" />Start analysing &amp; recording</button>
+          <button className="btn secondary big" onClick={() => setStage('preview')}><Icon name="refresh" />Recalibrate</button>
         </div>
       )}
       {stage === 'running' && (
         <>
-          <div className="strip" style={{ margin: '10px 0' }}>
-            <div><div className="label">Rallies</div><div className="value tnum display">{stats.rallies}</div></div>
-            <div><div className="label">Shots</div><div className="value tnum display">{stats.shots}</div></div>
-            <div><div className="label">Last</div><div className="value tnum display">{fmtSpeed(stats.last, mph)}</div></div>
-            <div><div className="label">Top</div><div className="value tnum display">{fmtSpeed(stats.top, mph)}</div></div>
+          <div className="tiles">
+            <Tile icon="chart" label="Rallies" value={stats.rallies} />
+            <Tile icon="target" label="Shots" value={stats.shots} />
+            <Tile icon="bolt" label="Last" value={fmtSpeed(stats.last, mph)} unit={mph ? 'mph' : 'km/h'} accent="var(--a)" />
+            <Tile icon="trophy" label="Top" value={fmtSpeed(stats.top, mph)} unit={mph ? 'mph' : 'km/h'} accent="var(--b)" />
           </div>
-          <div className="notice">{dbg}</div>
-          <button className="btn danger" data-testid="stop-run" onClick={() => void stopRun()}>Stop &amp; save</button>
+          <div className="muted" style={{ fontSize: 12 }}>{dbg}</div>
+          <div className="btn-row"><button className="btn danger big block" data-testid="stop-run" onClick={() => void stopRun()}><Icon name="stop" />Stop &amp; save</button></div>
         </>
       )}
-      {stage === 'saving' && <div className="notice">Finishing analysis and saving…</div>}
+      {stage === 'saving' && <div className="notice ok"><Icon name="check" size={18} /><span>Finishing analysis and saving…</span></div>}
     </div>
   );
 }

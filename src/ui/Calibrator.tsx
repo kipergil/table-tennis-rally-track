@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CORNER_LABELS, TABLE_CORNERS, NET_Y, TABLE_L, TABLE_W } from '../core/constants';
 import { applyH, homographyFrom } from '../core/geometry';
 import type { Calibration, Pt } from '../core/types';
+import { Icon } from './Icon';
 
 interface Props {
   /** canvas holding the frame at native resolution */
@@ -145,6 +146,13 @@ export function Calibrator({ frame, initial, onConfirm }: Props) {
           </div>
         </div>
       </div>
+      <div className="calib-tools">
+        <span className="muted tnum">{pts.length}/4 corners</span>
+        <span style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="chip-btn" onClick={undo} disabled={!pts.length}><Icon name="undo" size={16} />Undo</button>
+          <button type="button" className="chip-btn" onClick={reset} disabled={!pts.length}><Icon name="refresh" size={16} />Reset</button>
+        </span>
+      </div>
       <div className="calib" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <canvas className="view" ref={viewRef} width={W} height={H} data-testid="calib-canvas" />
         {loupe && (
@@ -157,12 +165,11 @@ export function Calibrator({ frame, initial, onConfirm }: Props) {
           />
         )}
       </div>
-      {pts.length === 4 && !ok && <div className="notice error">The corners don't form a sensible table shape. Check the order (A-left, A-right, B-right, B-left) and drag points to fix.</div>}
       <div className="btn-row">
-        <button type="button" className="btn secondary" onClick={undo} disabled={!pts.length}>Undo</button>
-        <button type="button" className="btn secondary" onClick={reset} disabled={!pts.length}>Reset</button>
-        <button className="btn" disabled={!ok} onClick={() => onConfirm(pts as Calibration['corners'])} data-testid="calib-confirm">Confirm calibration</button>
+        <button className="btn accent big block" disabled={!ok} onClick={() => onConfirm(pts as Calibration['corners'])} data-testid="calib-confirm"><Icon name="check" size={18} />Confirm calibration</button>
       </div>
+      {pts.length === 4 && ok && <div className="notice ok"><Icon name="check" size={18} /><span>Table shape looks right. Check the outline, then confirm.</span></div>}
+      {pts.length === 4 && !ok && <div className="notice error">The corners don't form a sensible table shape. Check the order (A-left, A-right, B-right, B-left) and drag points to fix.</div>}
     </div>
   );
 }

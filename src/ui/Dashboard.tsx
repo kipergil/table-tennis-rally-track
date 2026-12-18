@@ -8,7 +8,10 @@ import {
   sessionSummary,
   sessionToCsv,
 } from '../state/stats';
+import { scoreMatch } from '../core/scoring';
+import { Icon } from './Icon';
 import { Landings } from './Landings';
+import { SpeedChart } from './SpeedChart';
 import { Score } from './Score';
 import { Stage } from './Stage';
 import { Technique } from './Technique';
@@ -96,6 +99,19 @@ export function Dashboard() {
     seek(Math.max(0, session.rallies[n].start - 0.5));
   };
   const summary = sessionSummary(session);
+  const match = useMemo(() => scoreMatch(session.rallies, { overrides: session.scoring?.overrides, changeEnds: session.scoring?.changeEnds }), [session.rallies, session.scoring]);
+  const winnerColor = (rallyId: number) => {
+    const w = match.points.find((p) => p.rallyId === rallyId)?.winnerSide;
+    return w ? session.players.find((p) => p.side === w)?.color : undefined;
+  };
+  const totalShots = Math.max(1, st.shots);
+  const addComment = () => {
+    if (!draft.trim()) return;
+    const next = [...comments, `${fmtRallyTime(t)}s — ${draft.trim()}`];
+    setComments(next);
+    localStorage.setItem(`rt-comments-${session.id}`, JSON.stringify(next));
+    setDraft('');
+  };
   const newest = rally?.shots.filter((s) => s.landing && s.t <= t).slice(-1)[0]?.landing;
   const landingRallies = showAll ? session.rallies : rally ? [rally] : [];
   const needsVideo = session.source === 'upload' && !videoUrl;
@@ -104,7 +120,7 @@ export function Dashboard() {
     <>
       <div className="versus">
         <div className="name" style={{ color: pa?.color }}>{pa?.name}</div>
-        <div className="vs">VS</div>
+        <div className="vs" data-testid="versus-score">{session.rallies.length > 0 ? <><b className="tnum">{match.current.games[0]}–{match.current.games[1]}</b>games</> : 'VS'}</div>
         <div className="name right" style={{ color: pb?.color }}>{pb?.name}</div>
       </div>
       <div className="strip" data-testid="stats-strip">
@@ -144,7 +160,8 @@ export function Dashboard() {
             <div
               key={r.id}
               className={`seg-mark ${i === rallyIdx ? 'active' : ''}`}
-              style={{ left: `${(r.start / (duration || 1)) * 100}%`, width: `${Math.max(((r.end - r.start) / (duration || 1)) * 100, 0.6)}%` }}
+              title={`Rally ${r.id}`}
+              style={{ background: winnerColor(r.id), left: `${(r.start / (duration || 1)) * 100}%`, width: `${Math.max(((r.end - r.start) / (duration || 1)) * 100, 0.6)}%` }}
             />
           ))}
           <input
@@ -159,9 +176,9 @@ export function Dashboard() {
         </div>
       </div>
       <div className="rally-nav">
-        <button className="chip-btn" disabled={rallyIdx <= 0} onClick={() => goRally(rallyIdx - 1)}>‹ Prev</button>
+        <button className="chip-btn" disabled={rallyIdx <= 0} onClick={() => goRally(rallyIdx - 1)}><Icon name="chevronL" size={16} />Prev</button>
         <button className="chip-btn" aria-pressed={outline} onClick={() => setOutline((o) => !o)}>Table outline</button>
-        <button className="chip-btn" disabled={rallyIdx >= session.rallies.length - 1} onClick={() => goRally(rallyIdx + 1)}>Next ›</button>
+        <button className="chip-btn" disabled={rallyIdx >= session.rallies.length - 1} onClick={() => goRally(rallyIdx + 1)}>Next<Icon name="chevronR" size={16} /></button>
       </div>
 
       {needsVideo && (
@@ -176,63 +193,81 @@ export function Dashboard() {
         </div>
       )}
 
-      <div style={{ padding: '0 12px 12px' }}>
-        <Score session={session} rally={rally} />
-      </div>
+      <nav className="jump" aria-label="Sections">
+        <a href="#sec-rally"><Icon name="chart" size={16} />Rally</a>
+        <a href="#sec-score"><Icon name="trophy" size={16} />Score</a>
+        <a href="#sec-technique"><Icon name="person" size={16} />Technique</a>
+        <a href="#sec-notes"><Icon name="message" size={16} />Notes</a>
+      </nav>
 
-      <div className="panels">
-        <div>
-          {st.perPlayer.map((pp) => (
-            <div className="card player-card" key={pp.player.id} data-testid={`player-${pp.player.side}`}>
-              <div className="pname" style={{ color: pp.player.color }}>{pp.player.name}</div>
-              <div className="row">
-                <div><div className="label">Shots</div><div className="num tnum">{pp.shots}</div></div>
-                <div><div className="label">Top speed</div><div className="num tnum">{fmtSpeed(pp.topSpeed, mph)}<small>{unit}</small></div></div>
+      <section className="dash-section" id="sec-rally">
+        <div className="panels">
+          <div>
+            {st.perPlayer.map((pp) => (
+              <div className="card player-card" key={pp.player.id} data-testid={`player-${pp.player.side}`} style={{ ['--pc' as string]: pp.player.color }}>
+                <div className="pname" style={{ color: pp.player.color }}>{pp.player.name}</div>
+                <div className="row">
+                  <div><div className="label">Shots</div><div className="num tnum">{pp.shots}</div></div>
+                  <div><div className="label">Top speed</div><div className="num tnum">{fmtSpeed(pp.topSpeed, mph)}<small>{unit}</small></div></div>
+                </div>
+                <div className="bar" aria-hidden="true"><div style={{ width: `${(pp.shots / totalShots) * 100}%`, background: pp.player.color }} /></div>
               </div>
+            ))}
+            <div className="card speeds" style={{ marginTop: 12 }}>
+              <div className="label" style={{ marginBottom: 6 }}>Shot speeds · {unit}</div>
+              <SpeedChart rally={rally} players={session.players} mph={mph} t={t} onSeek={seek} />
             </div>
-          ))}
-        </div>
-        <div className="card landings" data-testid="landings">
-          <div className="label">Landings</div>
-          <Landings rallies={landingRallies} players={session.players} newest={newest} />
-          <div className="seg" role="group" aria-label="Landing scope">
-            <button aria-pressed={!showAll} onClick={() => setShowAll(false)}>This rally</button>
-            <button aria-pressed={showAll} onClick={() => setShowAll(true)}>All rallies</button>
+          </div>
+          <div className="card landings" data-testid="landings">
+            <div className="label">Landings</div>
+            <Landings rallies={landingRallies} players={session.players} newest={newest} />
+            <div className="legend">
+              {session.players.map((p) => <span key={p.id}><i className={p.side === 'B' ? 'diamond' : ''} style={{ background: p.color }} />{p.name}</span>)}
+            </div>
+            <div className="seg" role="group" aria-label="Landing scope">
+              <button aria-pressed={!showAll} onClick={() => setShowAll(false)}>This rally</button>
+              <button aria-pressed={showAll} onClick={() => setShowAll(true)}>All rallies</button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div style={{ padding: '0 12px 12px' }}>
+      <section className="dash-section" id="sec-score">
+        <Score session={session} rally={rally} />
+      </section>
+
+      <section className="dash-section" id="sec-technique">
         <Technique session={session} video={videoBlob} rally={rally} onSeek={seek} />
-      </div>
+      </section>
 
-      <div className="disclaimer">Tracked from a single phone video. Speeds and landing spots are estimates.</div>
+      <section className="dash-section" id="sec-notes">
+        <div className="card">
+          <div className="label" style={{ marginBottom: 6 }}>Notes</div>
+          {comments.length > 0 && (
+            <ul className="comments">{comments.map((c, i) => <li key={i}><Icon name="message" size={16} /><span>{c}</span></li>)}</ul>
+          )}
+          <div className="comment-box">
+            <input
+              className="comment"
+              placeholder="Add comment…"
+              value={draft}
+              aria-label="Add comment"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') addComment(); }}
+            />
+            <button className="icon-btn" aria-label="Save comment" onClick={addComment} disabled={!draft.trim()}><Icon name="check" /></button>
+          </div>
+          <div className="btn-row" style={{ marginBottom: 0 }}>
+            <button className="btn secondary" onClick={() => download(`${session.id}.json`, JSON.stringify(session), 'application/json')}><Icon name="download" size={18} />Export JSON</button>
+            <button className="btn secondary" onClick={() => download(`${session.id}.csv`, sessionToCsv(session), 'text/csv')}><Icon name="download" size={18} />Export CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <div className="disclaimer"><Icon name="info" size={14} />Tracked from a single phone video. Speeds and landing spots are estimates.</div>
       <div className="disclaimer">
         Session: {summary.rallies} rallies · {summary.shots} shots · top {fmtSpeed(summary.topSpeed, mph)} {unit} · longest rally {summary.longest} shots · detector: {session.analysis.detector}
       </div>
-      <div className="btn-row" style={{ padding: '0 12px' }}>
-        <button className="btn secondary" onClick={() => download(`${session.id}.json`, JSON.stringify(session), 'application/json')}>Export JSON</button>
-        <button className="btn secondary" onClick={() => download(`${session.id}.csv`, sessionToCsv(session), 'text/csv')}>Export CSV</button>
-      </div>
-
-      {comments.length > 0 && (
-        <ul className="comments">{comments.map((c, i) => <li key={i}>{c}</li>)}</ul>
-      )}
-      <input
-        className="comment"
-        placeholder="Add comment…"
-        value={draft}
-        aria-label="Add comment"
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && draft.trim()) {
-            const next = [...comments, `${fmtRallyTime(t)}s — ${draft.trim()}`];
-            setComments(next);
-            localStorage.setItem(`rt-comments-${session.id}`, JSON.stringify(next));
-            setDraft('');
-          }
-        }}
-      />
     </>
   );
 }

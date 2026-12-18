@@ -1,4 +1,7 @@
 import { useStore } from '../state/store';
+import { Icon, type IconName } from './Icon';
+
+const STEP_ICONS: IconName[] = ['camera', 'upload', 'corners', 'chart', 'trophy'];
 
 const STEPS: { title: string; body: React.ReactNode }[] = [
   {
@@ -79,7 +82,7 @@ export function Guide() {
       <ol className="steps">
         {STEPS.map((s, i) => (
           <li className="card step" key={s.title}>
-            <div className="step-n display">{i + 1}</div>
+            <div className="step-n"><Icon name={STEP_ICONS[i]} size={22} /><b>{i + 1}</b></div>
             <div>
               <h3 className="display">{s.title}</h3>
               {s.body}
@@ -91,15 +94,15 @@ export function Guide() {
       <ul className="card tips">
         {TIPS.map((t) => <li key={t}>{t}</li>)}
       </ul>
-      <div className="notice warn">
+      <div className="notice warn"><Icon name="info" size={18} /><span>
         Speeds and landing spots are <b>estimates</b> from a single camera, good to a few percent on clean simulated footage.
         They have not yet been validated on real match recordings, so treat them as guidance, not officiating.
-      </div>
+      </span></div>
       <div className="btn-row">
-        <button className="btn" onClick={() => setView('upload')}>Analyse a video</button>
-        <button className="btn secondary" onClick={() => setView('live')}>Live camera</button>
-        <button className="btn secondary" onClick={openDemo}>Try the demo</button>
-        <button className="btn secondary" onClick={() => setView('about')}>Who is it for?</button>
+        <button className="btn accent" onClick={() => setView('upload')}><Icon name="upload" size={18} />Analyse a video</button>
+        <button className="btn secondary" onClick={() => setView('live')}><Icon name="camera" size={18} />Live camera</button>
+        <button className="btn secondary" onClick={openDemo}><Icon name="play" size={18} />Try the demo</button>
+        <button className="btn secondary" onClick={() => setView('about')}><Icon name="info" size={18} />Who is it for?</button>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { makePlayers, useStore } from '../state/store';
 import { fileFingerprint, findByHash, getVideoBlob } from '../storage';
 import { analyzeVideo, grabFrame, isBlackCanvas, loadVideo, probeVideo, type AnalyzeProgress, type VideoProbe } from '../vision/videoAnalysis';
 import { Calibrator } from './Calibrator';
+import { Icon, Stepper, Tile } from './Icon';
 
 type Stage = 'pick' | 'calibrate' | 'analyzing' | 'paused' | 'error';
 
@@ -152,6 +153,7 @@ export default function UploadFlow() {
   return (
     <div className="page">
       <h2 className="display">Analyse a video</h2>
+      <Stepper steps={['Video', 'Corners', 'Analyse', 'Results']} current={stage === 'pick' || stage === 'error' ? 0 : stage === 'calibrate' ? 1 : 2} />
 
       {stage === 'pick' && (
         <>
@@ -160,12 +162,18 @@ export default function UploadFlow() {
             onDragOver={(e) => { e.preventDefault(); setOver(true); }}
             onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void pickFile(f); }}
-            style={{ display: 'block', cursor: 'pointer' }}
+            style={{ cursor: 'pointer' }}
           >
-            <div style={{ fontSize: 16, color: 'var(--text)', marginBottom: 6 }}>Choose a video or drop it here</div>
-            <div style={{ fontSize: 13 }}>MP4 / MOV (H.264) / WebM · fixed camera, whole table visible · 60 fps+ is best, slow-motion clips work great</div>
-            <input data-testid="file-input" type="file" accept="video/*" style={{ marginTop: 12 }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f); }} />
+            <span className="drop-icon"><Icon name="upload" size={30} /></span>
+            <div className="drop-title">Choose a video or drop it here</div>
+            <div style={{ fontSize: 13 }}>MP4 / MOV (H.264) / WebM · analysed on this device</div>
+            <input data-testid="file-input" type="file" accept="video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f); }} />
           </label>
+          <ul className="checklist">
+            <li><Icon name="check" size={18} />Fixed camera (tripod) that sees the whole table</li>
+            <li><Icon name="check" size={18} />60 fps or slow-motion gives the best speeds</li>
+            <li><Icon name="check" size={18} />Good light, and players fully in the picture for technique tips</li>
+          </ul>
         </>
       )}
 
@@ -184,9 +192,12 @@ export default function UploadFlow() {
               <button className="chip-btn" onClick={async () => open(existing, await getVideoBlob(existing.videoBlobKey) ?? file ?? undefined)}>Open previous results</button>
             </div>
           )}
-          <div className="notice">
-            {file?.name} · {probe.width}×{probe.height} · {probe.duration.toFixed(1)} s. Scrub to a frame where the whole table is visible, then tap its 4 corners.
+          <div className="info-chips">
+            <span><Icon name="film" size={14} />{file?.name}</span>
+            <span>{probe.width}×{probe.height}</span>
+            <span><Icon name="clock" size={14} />{probe.duration.toFixed(1)} s</span>
           </div>
+          <div className="notice"><Icon name="corners" size={18} /><span>Move the slider to a frame where the whole table is visible, then tap its 4 corners.</span></div>
           <div className="field">
             <label className="label">Frame: {scrub.toFixed(1)} s</label>
             <input type="range" min={0} max={probe.duration} step={0.1} value={scrub} onChange={(e) => void onScrub(parseFloat(e.target.value))} />
@@ -195,46 +206,70 @@ export default function UploadFlow() {
           <Calibrator frame={frame} fovDeg={settings.fovDeg} onConfirm={confirmCalibration} />
           <div className="field">
             <label className="label">Trim (seconds): analyse from / to</label>
-            <div className="btn-row" style={{ margin: 0 }}>
+            <div className="pair">
               <input type="number" min={0} max={probe.duration} step={0.1} value={trim[0]} onChange={(e) => setTrim([parseFloat(e.target.value) || 0, trim[1]])} aria-label="Trim start" />
               <input type="number" min={0} max={probe.duration} step={0.1} value={trim[1]} onChange={(e) => setTrim([trim[0], parseFloat(e.target.value) || probe.duration])} aria-label="Trim end" />
             </div>
           </div>
           <div className="field">
             <label className="label">Players (A = end you tap first)</label>
-            <input type="text" value={names[0]} onChange={(e) => setNames([e.target.value, names[1]])} aria-label="Player A" />
-            <input type="text" value={names[1]} onChange={(e) => setNames([names[0], e.target.value])} aria-label="Player B" />
+            <div className="pair">
+              <input type="text" value={names[0]} onChange={(e) => setNames([e.target.value, names[1]])} aria-label="Player A" style={{ borderColor: '#8fd0f2' }} />
+              <input type="text" value={names[1]} onChange={(e) => setNames([names[0], e.target.value])} aria-label="Player B" style={{ borderColor: '#e8a97e' }} />
+            </div>
           </div>
         </>
       )}
 
       {(stage === 'analyzing' || stage === 'paused') && probe && (
         <>
-          <div className="label">{stage === 'analyzing' ? 'Analysing…' : 'Paused'}</div>
-          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((progress?.t ?? 0) / (progress?.duration || 1)) * 100)}>
-            <div style={{ width: `${Math.min(100, ((progress?.t ?? processedUntil) / (progress?.duration || trim[1] || 1)) * 100)}%` }} data-testid="progress-bar" />
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--muted)' }} data-testid="progress-text">
-            {(progress?.t ?? processedUntil).toFixed(1)} / {(progress?.duration ?? trim[1]).toFixed(1)} s · {progress?.framesPerSec.toFixed(0) ?? 0} frames/s
-            {progress && progress.etaSec > 0 ? ` · ~${Math.ceil(progress.etaSec)} s left` : ''}
-            {progress?.skippedFrames ? ` · ${progress.skippedFrames} frames skipped by the browser decoder (try a lower playback rate)` : ''}
-          </div>
-          <div className="notice warn">Keep this tab in the foreground: browsers slow down hidden tabs.</div>
-          <div className="notice" data-testid="partial-summary">
-            So far: {partialAnalysis.rallies.length} rallies · {partialAnalysis.rallies.reduce((n, r) => n + r.shots.length, 0)} shots · {partial.length} ball points tracked
-          </div>
+          {(() => {
+            const done = progress?.t ?? processedUntil;
+            const total = progress?.duration || trim[1] || 1;
+            const pct = Math.min(100, (done / total) * 100);
+            const R = 72;
+            const C = 2 * Math.PI * R;
+            const shots = partialAnalysis.rallies.reduce((n, r) => n + r.shots.length, 0);
+            const sp = partialAnalysis.rallies.flatMap((r) => r.shots.map((x) => x.speedKmh)).filter((v): v is number => v !== null);
+            return (
+              <>
+                <div className="ring-wrap">
+                  <div className="ring-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label="Analysis progress">
+                    <svg viewBox="0 0 168 168" aria-hidden="true">
+                      <circle cx="84" cy="84" r={R} fill="none" stroke="#1b2230" strokeWidth="12" />
+                      <circle cx="84" cy="84" r={R} fill="none" stroke={stage === 'paused' ? '#8691a1' : '#E8A97E'} strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .3s' }} />
+                    </svg>
+                    <div className="ring-txt"><b className="tnum">{Math.round(pct)}%</b><span>{stage === 'analyzing' ? 'Analysing…' : 'Paused'}</span></div>
+                  </div>
+                </div>
+                <div className="progress" aria-hidden="true"><div style={{ width: `${pct}%` }} data-testid="progress-bar" /></div>
+                <div style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center' }} data-testid="progress-text">
+                  {done.toFixed(1)} / {total.toFixed(1)} s · {progress?.framesPerSec.toFixed(0) ?? 0} frames/s
+                  {progress && progress.etaSec > 0 ? ` · ~${Math.ceil(progress.etaSec)} s left` : ''}
+                  {progress?.skippedFrames ? ` · ${progress.skippedFrames} frames skipped by the browser decoder (try a lower playback rate)` : ''}
+                </div>
+                <div className="tiles" data-testid="partial-summary">
+                  <Tile icon="chart" label="Rallies" value={partialAnalysis.rallies.length} />
+                  <Tile icon="target" label="Shots" value={shots} />
+                  <Tile icon="bolt" label="Top" value={sp.length ? Math.round(Math.max(...sp) * (settings.mph ? 0.621371 : 1)) : '–'} unit={settings.mph ? 'mph' : 'km/h'} />
+                </div>
+                <div className="muted" style={{ textAlign: 'center' }}>So far: {partialAnalysis.rallies.length} rallies · {shots} shots · {partial.length} ball points tracked</div>
+              </>
+            );
+          })()}
+          {stage === 'analyzing' && <div className="notice warn"><Icon name="info" size={18} /><span>Keep this tab in the foreground: browsers slow down hidden tabs.</span></div>}
           {partialAnalysis.rallies.length > 0 && (
             <ul className="rally-list">
               {partialAnalysis.rallies.slice(-5).map((r) => (
-                <li key={r.id}>Rally {r.id}: {r.shots.length} shots, {(r.end - r.start).toFixed(1)} s</li>
+                <li key={r.id}><b>Rally {r.id}</b><span>{r.shots.length} shots · {(r.end - r.start).toFixed(1)} s</span></li>
               ))}
             </ul>
           )}
           <div className="btn-row">
-            {stage === 'analyzing' && <button className="btn secondary" data-testid="pause" onClick={() => abort.current?.abort()}>Pause</button>}
+            {stage === 'analyzing' && <button className="btn secondary" data-testid="pause" onClick={() => abort.current?.abort()}><Icon name="pause" size={18} />Pause</button>}
             {stage === 'paused' && cal && (
               <>
-                <button className="btn" data-testid="resume" onClick={() => void run(cal, processedUntil, partial)}>Resume</button>
+                <button className="btn accent" data-testid="resume" onClick={() => void run(cal, processedUntil, partial)}><Icon name="play" size={18} />Resume</button>
                 <button
                   className="btn secondary"
                   onClick={async () => {

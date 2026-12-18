@@ -1,4 +1,8 @@
 import { useStore } from '../state/store';
+import { Icon, type IconName } from './Icon';
+
+const AUD_ICONS: IconName[] = ['person', 'guide', 'trophy', 'chart', 'sparkle'];
+const PROB_ICONS: IconName[] = ['target', 'bolt', 'clock', 'corners', 'info'];
 
 const AUDIENCE = [
   { who: 'Club and recreational players', need: 'See how fast you really hit, how many balls land long, and how long your rallies last, without buying hardware.' },
@@ -46,9 +50,9 @@ export function About() {
 
       <div className="label" style={{ margin: '20px 0 8px' }}>Target audience</div>
       <div className="grid-cards">
-        {AUDIENCE.map((a) => (
+        {AUDIENCE.map((a, i) => (
           <div className="card" key={a.who}>
-            <h3 className="display">{a.who}</h3>
+            <h3 className="display"><Icon name={AUD_ICONS[i]} size={20} />{a.who}</h3>
             <p>{a.need}</p>
           </div>
         ))}
@@ -56,18 +60,21 @@ export function About() {
 
       <div className="label" style={{ margin: '20px 0 8px' }}>Problems it solves</div>
       <div className="grid-cards">
-        {PROBLEMS.map(([t, d]) => (
+        {PROBLEMS.map(([t, d], i) => (
           <div className="card" key={t}>
-            <h3 className="display">{t}</h3>
+            <h3 className="display"><Icon name={PROB_ICONS[i]} size={20} />{t}</h3>
             <p>{d}</p>
           </div>
         ))}
       </div>
 
       <div className="label" style={{ margin: '20px 0 8px' }}>How it works</div>
-      <ol className="card how">
+      <ol className="card how" style={{ listStyle: 'none' }}>
         {HOW.map(([t, d]) => (
-          <li key={t}><b>{t}</b> {d}</li>
+          <li key={t}>
+            <span className="num">{t.split('. ')[0]}</span>
+            <span><b>{t.split('. ').slice(1).join('. ')}</b><br />{d}</span>
+          </li>
         ))}
       </ol>
       <p className="muted">Everything runs on your device: nothing is uploaded, and there is no account.</p>
@@ -78,8 +85,8 @@ export function About() {
       </ul>
 
       <div className="btn-row">
-        <button className="btn" onClick={() => setView('guide')}>How to use it</button>
-        <button className="btn secondary" onClick={() => setView('home')}>Back to home</button>
+        <button className="btn accent" onClick={() => setView('guide')}><Icon name="guide" size={18} />How to use it</button>
+        <button className="btn secondary" onClick={() => setView('home')}><Icon name="chevronL" size={18} />Start page</button>
       </div>
     </div>
   );
