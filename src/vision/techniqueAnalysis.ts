@@ -1,5 +1,7 @@
 import {
+  applyStrokes,
   measureStance,
+  measureWing,
   measureSwing,
   playerRegion,
   readyTime,
@@ -11,6 +13,7 @@ import {
   type StanceResult,
   type TechniqueOptions,
   type TechniqueReport,
+  type Wing,
 } from '../core/technique';
 import { calibrationAt } from '../core/geometry';
 import type { Pt, Session } from '../core/types';
@@ -68,7 +71,8 @@ export async function analyzeTechnique(
   const shots: ShotTechnique[] = timingOnlyShots(session);
   if (!options.timing) for (const s of shots) s.timing = undefined;
   let poseMissing = 0;
-  const needPose = (options.stance || options.swing) && !!video;
+  const needPose = (options.stance || options.swing || options.stroke) && !!video;
+  const wings = new Map<ShotTechnique, Wing | undefined>();
 
   if (needPose) {
     onProgress?.({ done: 0, total: shots.length, stage: 'Loading the pose model' });
@@ -97,7 +101,7 @@ export async function analyzeTechnique(
         const times = new Set<number>();
         const q = (t: number) => Math.round(Math.min(Math.max(t, 0), dur - 0.03) * 1000) / 1000;
         if (options.stance && tReady !== undefined) for (const d of [-0.066, 0, 0.066]) times.add(q(tReady + d));
-        if (options.swing) for (let d = -0.333; d <= 0.2001; d += 1 / 30) times.add(q(st.t + d));
+        if (options.swing || options.stroke) for (let d = -0.333; d <= 0.2001; d += 1 / 30) times.add(q(st.t + d));
         times.add(q(st.t));
         times.add(q(tFollow));
         const keyAt = new Map<number, 'Ready' | 'Contact' | 'Follow-through'>();
@@ -130,7 +134,12 @@ export async function analyzeTechnique(
           cands.sort((a, b) => a.kneeDeg - b.kneeDeg);
           st.stance = cands[Math.floor(cands.length / 2)];
         }
-        if (options.swing) st.swing = measureSwing(samples, st.t);
+        const swing = options.swing || options.stroke ? measureSwing(samples, st.t) : undefined;
+        if (options.stroke && swing) {
+          const at = samples.reduce<PoseSample | undefined>((b, p) => (!b || Math.abs(p.t - st.t) < Math.abs(b.t - st.t) ? p : b), undefined);
+          if (at && Math.abs(at.t - st.t) < 0.06) wings.set(st, measureWing(at.world, swing.hand));
+        }
+        st.swing = swing;
         if (keyframes.length) st.keyframes = keyframes;
         st.notes = shotNotes(st);
         onProgress?.({ done: n + 1, total: shots.length, stage: 'Analysing shots' });
@@ -142,6 +151,8 @@ export async function analyzeTechnique(
     }
   }
 
+  if (options.stroke) applyStrokes(session, shots, wings);
+  if (!options.swing) for (const s of shots) s.swing = undefined;
   return { createdAt: Date.now(), options, shots, tips: sessionTips(shots), poseMissing };
 }
 

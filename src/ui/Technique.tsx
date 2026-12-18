@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import type { ShotTechnique, TechniqueOptions } from '../core/technique';
+import { strokeBreakdown, type ShotTechnique, type StrokeResult, type TechniqueOptions } from '../core/technique';
+import { fmtSpeed } from '../state/stats';
 import type { Rally, Session } from '../core/types';
 import { useStore } from '../state/store';
 import type { TechniqueProgress } from '../vision/techniqueAnalysis';
@@ -14,8 +15,12 @@ interface Props {
 const CHOICES: { key: keyof TechniqueOptions; title: string; text: string; needsVideo: boolean }[] = [
   { key: 'stance', title: 'Ready stance', text: 'Knee bend, forward lean and foot width while the opponent hits.', needsVideo: true },
   { key: 'timing', title: 'Contact timing', text: 'Whether the ball was hit rising, at the top of the bounce or falling.', needsVideo: false },
+  { key: 'stroke', title: 'Stroke type', text: 'Serve, push, block, drive, loop or smash, and forehand or backhand when the player is visible.', needsVideo: false },
   { key: 'swing', title: 'Swing speed', text: 'Peak hand speed and whether the hand is still accelerating at contact.', needsVideo: true },
 ];
+
+const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+export const strokeLabel = (k: Pick<StrokeResult, 'type' | 'wing'>) => cap(k.wing ? `${k.wing} ${k.type}` : k.type);
 
 const PHASE_LABEL = { rising: 'Rising', top: 'Top of bounce', falling: 'Falling' } as const;
 
@@ -38,6 +43,7 @@ function ShotRow({ s, n, name, color, onSeek }: { s: ShotTechnique; n: number; n
         </div>
       )}
       <div className="tchips">
+        {s.stroke && <span className="tchip" data-testid="stroke-chip"><b>{strokeLabel(s.stroke)}</b>{s.stroke.basis === 'ball' ? ' (from ball speed)' : ''}</span>}
         {s.timing && <span className="tchip">Timing <b>{PHASE_LABEL[s.timing.phase]}</b></span>}
         {s.stance && (
           <>
@@ -47,7 +53,7 @@ function ShotRow({ s, n, name, color, onSeek }: { s: ShotTechnique; n: number; n
           </>
         )}
         {s.swing && <span className="tchip">Hand speed <b>{s.swing.peakHandSpeed.toFixed(1)}</b> m/s</span>}
-        {!s.timing && !s.stance && !s.swing && <span className="muted">Nothing could be measured for this shot.</span>}
+        {!s.timing && !s.stance && !s.swing && !s.stroke && <span className="muted">Nothing could be measured for this shot.</span>}
       </div>
       {s.notes.map((t) => <div className="tnote" key={t}>{t}</div>)}
     </div>
@@ -56,14 +62,15 @@ function ShotRow({ s, n, name, color, onSeek }: { s: ShotTechnique; n: number; n
 
 export function Technique({ session, video, rally, onSeek }: Props) {
   const persist = useStore((s) => s.persist);
-  const [opts, setOpts] = useState<TechniqueOptions>(session.technique?.options ?? { stance: true, timing: true, swing: true });
+  const mph = useStore((s) => s.settings.mph);
+  const [opts, setOpts] = useState<TechniqueOptions>({ stance: true, timing: true, swing: true, stroke: true, ...session.technique?.options });
   const [busy, setBusy] = useState(false);
   const [prog, setProg] = useState<TechniqueProgress | null>(null);
   const [error, setError] = useState('');
   const abort = useRef<AbortController | null>(null);
   const report = session.technique;
   const hasShots = session.rallies.some((r) => r.shots.length);
-  const anySelected = opts.timing || ((opts.stance || opts.swing) && !!video);
+  const anySelected = opts.timing || opts.stroke || ((opts.stance || opts.swing) && !!video);
 
   const run = async () => {
     setBusy(true);
@@ -97,7 +104,7 @@ export function Technique({ session, video, rally, onSeek }: Props) {
           const off = c.needsVideo && !video;
           return (
             <label key={c.key} className={`tchoice ${off ? 'off' : ''}`}>
-              <input type="checkbox" checked={opts[c.key] && !off} disabled={off || busy} onChange={(e) => setOpts({ ...opts, [c.key]: e.target.checked })} />
+              <input type="checkbox" checked={!!opts[c.key] && !off} disabled={off || busy} onChange={(e) => setOpts({ ...opts, [c.key]: e.target.checked })} />
               <span><b>{c.title}</b><br /><small>{off ? 'Needs the video (not available for this session).' : c.text}</small></span>
             </label>
           );
@@ -128,6 +135,24 @@ export function Technique({ session, video, rally, onSeek }: Props) {
               </div>
             );
           })}
+          {report.options.stroke && (() => {
+            const speedOf = (s: ShotTechnique) => session.rallies.find((r) => r.id === s.rallyId)?.shots[s.shotIndex]?.speedKmh ?? null;
+            const bd = strokeBreakdown(report.shots, speedOf);
+            return (
+              <div data-testid="stroke-breakdown">
+                <div className="label" style={{ margin: '14px 0 6px' }}>Strokes played</div>
+                {session.players.map((p) => (
+                  <div className="tstrokes" key={p.id}>
+                    <b style={{ color: p.color }}>{p.name}</b>
+                    {bd[p.side].length === 0 && <span className="muted"> none classified</span>}
+                    {bd[p.side].map((g) => (
+                      <span className="tchip" key={`${g.wing}-${g.type}`}>{strokeLabel(g)} <b>×{g.count}</b>{g.avgKmh !== null ? ` · avg ${fmtSpeed(g.avgKmh, mph)} ${mph ? 'mph' : 'km/h'}` : ''}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
           {report.poseMissing > 0 && (
             <div className="notice warn">
               No player could be found around {report.poseMissing} of {report.shots.length} shots, so stance and swing are missing there.
@@ -141,7 +166,7 @@ export function Technique({ session, video, rally, onSeek }: Props) {
             return <ShotRow key={`${s.rallyId}-${s.shotIndex}`} s={s} n={s.shotIndex + 1} name={p?.name ?? s.side} color={p?.color ?? '#fff'} onSeek={onSeek} />;
           })}
           <p className="muted" style={{ marginTop: 10 }}>
-            Measured from one camera with an estimated 3D pose. Ranges are rules of thumb and good technique varies by style: use this as guidance.
+            Measured from one camera with an estimated 3D pose. Ranges are rules of thumb and good technique varies by style: use this as guidance. Stroke types are best guesses, because spin cannot be seen from one camera.
           </p>
         </div>
       )}

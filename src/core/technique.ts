@@ -44,6 +44,18 @@ export interface SwingResult {
   /** time of the peak relative to contact, seconds (negative = before contact) */
   peakOffset: number;
   hand: 'left' | 'right';
+  /** share of the hand's peak velocity that points upward, -1..1 (high for a brushing topspin swing) */
+  upFraction?: number;
+}
+
+export type StrokeType = 'serve' | 'push' | 'block' | 'drive' | 'loop' | 'smash';
+export type Wing = 'forehand' | 'backhand';
+
+export interface StrokeResult {
+  type: StrokeType;
+  wing?: Wing;
+  /** pose = from the swing; ball = from ball speed only (less reliable) */
+  basis: 'pose' | 'ball';
 }
 
 export interface ShotTechnique {
@@ -54,12 +66,13 @@ export interface ShotTechnique {
   timing?: TimingResult;
   stance?: StanceResult;
   swing?: SwingResult;
+  stroke?: StrokeResult;
   /** small JPEG data URLs with the skeleton drawn on */
   keyframes?: { label: 'Ready' | 'Contact' | 'Follow-through'; t: number; url: string }[];
   notes: string[];
 }
 
-export interface TechniqueOptions { stance: boolean; timing: boolean; swing: boolean }
+export interface TechniqueOptions { stance: boolean; timing: boolean; swing: boolean; stroke?: boolean }
 
 export interface TechniqueReport {
   createdAt: number;
@@ -128,7 +141,11 @@ export function measureSwing(samples: PoseSample[], tHit: number): SwingResult |
       if (dt <= 0 || dt > 0.2) continue;
       if (a.world[idx].v < MIN_VIS || b.world[idx].v < MIN_VIS) continue;
       const sp = len(sub(b.world[idx], a.world[idx])) / dt;
-      if (!best || sp > best.peakHandSpeed) best = { peakHandSpeed: sp, peakOffset: win[i].t - tHit, hand };
+      if (!best || sp > best.peakHandSpeed) {
+        // y points down, so upward motion is negative dy
+        const up = -(b.world[idx].y - a.world[idx].y) / (len(sub(b.world[idx], a.world[idx])) || 1);
+        best = { peakHandSpeed: sp, peakOffset: win[i].t - tHit, hand, upFraction: up };
+      }
     }
   }
   return best;
@@ -158,6 +175,70 @@ export function measureTiming(track: TrackPoint[], events: BallEvent[], tHit: nu
   else if (after <= 0.6 * Math.max(rise, 0.02)) phase = 'top';
   else phase = 'falling';
   return { phase, sinceBounce };
+}
+
+/**
+ * Forehand or backhand from the pose at contact: is the playing hand out on its own side of the body (forehand)
+ * or in front of / across the body (backhand)? Measured along the shoulder line in shoulder widths.
+ */
+export function measureWing(w: P3[], hand: 'left' | 'right'): Wing | undefined {
+  const ls = w[LM.lShoulder], rs = w[LM.rShoulder];
+  const wr = w[hand === 'right' ? LM.rWrist : LM.lWrist];
+  if (!ls || !rs || !wr || ls.v < MIN_VIS || rs.v < MIN_VIS || wr.v < MIN_VIS) return undefined;
+  const axis = hand === 'right' ? sub(rs, ls) : sub(ls, rs); // points to the playing side
+  const m = mid(ls, rs);
+  const d = sub(wr, m);
+  const off = (d.x * axis.x + d.y * axis.y + d.z * axis.z) / (axis.x ** 2 + axis.y ** 2 + axis.z ** 2 || 1);
+  return off > 0.45 ? 'forehand' : 'backhand';
+}
+
+/**
+ * Stroke type. The first shot of a rally is the serve. With a pose: a slow hand is a push (or a block against a
+ * fast ball), an upward swing is a loop, a very fast ball is a smash, anything else a drive. Without a pose only
+ * the ball speed is used. Spin cannot be seen from one camera, so these are best guesses.
+ */
+export function classifyStroke(
+  shotIndex: number,
+  speedKmh: number | null,
+  incomingKmh: number | null,
+  swing?: SwingResult,
+  wing?: Wing,
+): StrokeResult | undefined {
+  if (shotIndex === 0) return { type: 'serve', wing, basis: swing ? 'pose' : 'ball' };
+  if (swing) {
+    let type: StrokeType;
+    if (swing.peakHandSpeed < MIN_SWING) type = incomingKmh !== null && incomingKmh > 40 ? 'block' : 'push';
+    else if (speedKmh !== null && speedKmh > 75) type = 'smash';
+    else if ((swing.upFraction ?? 0) > 0.5) type = 'loop';
+    else type = 'drive';
+    return { type, wing, basis: 'pose' };
+  }
+  if (speedKmh === null) return undefined;
+  const type: StrokeType = speedKmh > 75 ? 'smash' : speedKmh < 25 ? (incomingKmh !== null && incomingKmh > 40 ? 'block' : 'push') : 'drive';
+  return { type, basis: 'ball' };
+}
+
+export interface StrokeCount { type: StrokeType; wing?: Wing; count: number; avgKmh: number | null }
+
+/** Per-side counts of each stroke (with wing when known) and its average ball speed. */
+export function strokeBreakdown(shots: ShotTechnique[], speedOf: (s: ShotTechnique) => number | null): Record<Side, StrokeCount[]> {
+  const out: Record<Side, StrokeCount[]> = { A: [], B: [] };
+  for (const side of ['A', 'B'] as Side[]) {
+    const groups = new Map<string, { type: StrokeType; wing?: Wing; n: number; sp: number[] }>();
+    for (const s of shots) {
+      if (s.side !== side || !s.stroke) continue;
+      const key = `${s.stroke.wing ?? ''}|${s.stroke.type}`;
+      const g = groups.get(key) ?? { type: s.stroke.type, wing: s.stroke.wing, n: 0, sp: [] };
+      g.n++;
+      const v = speedOf(s);
+      if (v !== null) g.sp.push(v);
+      groups.set(key, g);
+    }
+    out[side] = [...groups.values()]
+      .map((g) => ({ type: g.type, wing: g.wing, count: g.n, avgKmh: g.sp.length ? g.sp.reduce((a, b) => a + b, 0) / g.sp.length : null }))
+      .sort((a, b) => b.count - a.count);
+  }
+  return out;
 }
 
 /** The time the hitter should be in the ready position: when the opponent struck the previous shot. */
@@ -207,12 +288,23 @@ export function timingOnlyShots(session: Session): ShotTechnique[] {
   for (const r of session.rallies) {
     r.shots.forEach((s, i) => {
       const st: ShotTechnique = { rallyId: r.id, shotIndex: i, t: s.t, side: s.hitter, notes: [] };
-      st.timing = measureTiming(session.ballTrack, session.events, s.t, s.hitter);
+      // a serve is struck out of the hand, so bounce timing does not apply to it
+      if (i > 0) st.timing = measureTiming(session.ballTrack, session.events, s.t, s.hitter);
       st.notes = shotNotes(st);
       shots.push(st);
     });
   }
   return shots;
+}
+
+/** Fill in `stroke` for every shot from what has been measured so far. */
+export function applyStrokes(session: Session, shots: ShotTechnique[], wings: Map<ShotTechnique, Wing | undefined> = new Map()): void {
+  for (const st of shots) {
+    const r = session.rallies.find((x) => x.id === st.rallyId);
+    const shot = r?.shots[st.shotIndex];
+    const prev = st.shotIndex > 0 ? r?.shots[st.shotIndex - 1] : undefined;
+    st.stroke = classifyStroke(st.shotIndex, shot?.speedKmh ?? null, prev?.speedKmh ?? null, st.swing, wings.get(st));
+  }
 }
 
 export interface Region { x: number; y: number; w: number; h: number }

@@ -9,6 +9,7 @@ import {
   sessionToCsv,
 } from '../state/stats';
 import { Landings } from './Landings';
+import { Score } from './Score';
 import { Stage } from './Stage';
 import { Technique } from './Technique';
 
@@ -174,6 +175,10 @@ export function Dashboard() {
           No rallies were detected. Check that the whole table is visible, the 4 corners were tapped correctly and the clip is from a fixed camera.
         </div>
       )}
+
+      <div style={{ padding: '0 12px 12px' }}>
+        <Score session={session} rally={rally} />
+      </div>
 
       <div className="panels">
         <div>

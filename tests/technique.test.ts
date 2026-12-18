@@ -109,3 +109,39 @@ describe('tips and regions', () => {
     expect(b.anchor.x).toBeGreaterThan(790);
   });
 });
+
+import { classifyStroke, measureWing, strokeBreakdown } from '../src/core/technique';
+
+describe('stroke classification', () => {
+  const sw = (speed: number, up = 0) => ({ peakHandSpeed: speed, peakOffset: 0, hand: 'right' as const, upFraction: up });
+  it('first shot is the serve', () => {
+    expect(classifyStroke(0, 30, null)!.type).toBe('serve');
+  });
+  it('uses the swing when there is a pose', () => {
+    expect(classifyStroke(1, 20, 20, sw(1.5))!.type).toBe('push');
+    expect(classifyStroke(1, 30, 60, sw(1.5))!.type).toBe('block');
+    expect(classifyStroke(1, 50, 30, sw(8, 0.7))!.type).toBe('loop');
+    expect(classifyStroke(1, 50, 30, sw(8, 0.1))!.type).toBe('drive');
+    expect(classifyStroke(1, 90, 30, sw(12, 0.1))).toMatchObject({ type: 'smash', basis: 'pose' });
+  });
+  it('falls back to ball speed, and gives up without any data', () => {
+    expect(classifyStroke(2, 18, 20)).toMatchObject({ type: 'push', basis: 'ball' });
+    expect(classifyStroke(2, 45, 20)!.type).toBe('drive');
+    expect(classifyStroke(2, null, 20)).toBeUndefined();
+  });
+  it('tells forehand from backhand by where the playing hand is', () => {
+    const w = skeleton(30, 20);
+    w[LM.rWrist] = { x: 0.45, y: -0.2, z: 0.2, v: 1 }; // out to the right of a right-hander
+    expect(measureWing(w, 'right')).toBe('forehand');
+    w[LM.rWrist] = { x: -0.05, y: -0.2, z: 0.3, v: 1 }; // in front of the body
+    expect(measureWing(w, 'right')).toBe('backhand');
+    w[LM.lWrist] = { x: -0.45, y: -0.2, z: 0.2, v: 1 };
+    expect(measureWing(w, 'left')).toBe('forehand');
+  });
+  it('counts strokes per side', () => {
+    const mk = (side: 'A' | 'B', type: 'drive' | 'push', i: number): ShotTechnique => ({ rallyId: 1, shotIndex: i, t: i, side, notes: [], stroke: { type, basis: 'ball' } });
+    const bd = strokeBreakdown([mk('A', 'drive', 0), mk('A', 'drive', 1), mk('A', 'push', 2), mk('B', 'push', 3)], (s) => 10 * (s.shotIndex + 1));
+    expect(bd.A[0]).toMatchObject({ type: 'drive', count: 2, avgKmh: 15 });
+    expect(bd.B).toHaveLength(1);
+  });
+});

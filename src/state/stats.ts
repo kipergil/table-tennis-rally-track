@@ -1,3 +1,4 @@
+import { scoreMatch } from '../core/scoring';
 import type { Player, Rally, Session, Shot } from '../core/types';
 
 export interface PlayerStats {
@@ -47,8 +48,16 @@ export const fmtSpeed = (v: number | null, mph = false) =>
 
 export const fmtRallyTime = (s: number) => s.toFixed(1).padStart(4, '0');
 
+function strokeOf(s: Session, rallyId: number, i: number): string {
+  const st = s.technique?.shots.find((x) => x.rallyId === rallyId && x.shotIndex === i)?.stroke;
+  return st ? (st.wing ? `${st.wing} ${st.type}` : st.type) : '';
+}
+const pointTo = (w: 0 | 1 | null, names: string[]) => (w === null ? '' : JSON.stringify(names[w]));
+
 export function sessionToCsv(s: Session): string {
-  const rows = ['rally,shot,time_s,player,hitter_side,speed_kmh,speed_method,landing_x_m,landing_y_m,landing_side'];
+  const rows = ['rally,shot,time_s,player,hitter_side,speed_kmh,speed_method,landing_x_m,landing_y_m,landing_side,stroke,rally_point_to'];
+  const score = scoreMatch(s.rallies, { overrides: s.scoring?.overrides, changeEnds: s.scoring?.changeEnds });
+  const byIndex = [s.players.find((p) => p.side === 'A')?.name ?? 'A', s.players.find((p) => p.side === 'B')?.name ?? 'B'];
   for (const r of s.rallies) {
     r.shots.forEach((sh, i) => {
       const name = s.players.find((p) => p.id === sh.playerId)?.name ?? sh.playerId;
@@ -64,6 +73,8 @@ export function sessionToCsv(s: Session): string {
           sh.landing ? sh.landing.x.toFixed(3) : '',
           sh.landing ? sh.landing.y.toFixed(3) : '',
           sh.landing?.side ?? '',
+          strokeOf(s, r.id, i),
+          pointTo(score.points.find((p) => p.rallyId === r.id)?.winner ?? null, byIndex),
         ].join(','),
       );
     });

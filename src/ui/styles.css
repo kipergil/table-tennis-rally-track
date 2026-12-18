@@ -156,3 +156,17 @@ h2.display { font-size: 30px; margin: 8px 0 12px; text-transform: uppercase; }
 .tchip { font-size: 12px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px; color: #c7cfda; }
 .tchip b { color: var(--text); }
 .tnote { font-size: 13px; color: #e8d6a0; margin-top: 6px; }
+.tstrokes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 14px; }
+
+/* score card */
+.score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.score-side { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.score-name { font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-pts { font-size: 56px; line-height: 1; color: var(--text); }
+.score-games { text-align: center; font-family: var(--display); font-size: 22px; color: var(--muted); }
+.score-games small { display: block; font-family: var(--body); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+.serve-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin: 0 6px; vertical-align: middle; }
+.score-call { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; font-size: 14px; }
+.score-foot { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.score-ends { display: block; margin-top: 6px; }
+.score .muted { color: var(--muted); font-size: 12px; margin: 8px 0 0; }

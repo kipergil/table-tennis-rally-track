@@ -84,6 +84,8 @@ export interface Session {
   rallies: Rally[];
   status: 'complete' | 'partial';
   processedUntil?: number;
+  /** auto-scoring settings and manual corrections by rally id */
+  scoring?: { overrides: Record<number, Side | 'none'>; changeEnds: boolean };
   /** optional player technique analysis (stance, timing, swing) */
   technique?: TechniqueReport;
   analysis: { detector: string; fpsAnalysed?: number; skippedFrames?: number };

@@ -75,6 +75,10 @@ The dashboard has a **Technique analysis** panel. The user picks what to analyse
 - **Ready stance**: knee bend, forward lean and foot width at the moment the opponent hits.
 - **Contact timing**: whether the ball was hit rising, at the top of the bounce or falling (from the ball track; no video needed).
 - **Swing speed**: peak hand speed relative to the hips, and whether the hand is still accelerating at contact.
+- **Stroke type**: serve (first shot of a rally), push, block, drive, loop or smash. With a visible player it uses the
+  hand speed and swing direction and adds forehand/backhand (is the playing hand out on its own side or in front of
+  the body at contact). Without a pose it falls back to ball speed only and says so. Spin is not visible from one
+  camera, so these are best guesses.
 
 For stance and swing the video is sampled only around each hit (about 0.35 s before to 0.2 s after, at 30 Hz) and
 MediaPipe Pose Landmarker (lite) runs in the browser on a crop of each player's half of the picture. Each shot gets
@@ -85,6 +89,18 @@ runtime (copied to `public/mediapipe` by `scripts/copy-mediapipe.mjs`) are serve
 Status: the maths is unit-tested with synthetic skeletons, and the browser pipeline was run once on a synthetic clip
 with a photo of a person pasted in (pose found, keyframes and metrics produced). It has **not** been tried on real
 table tennis footage, the thresholds are rules of thumb, and 3D pose from one camera is an estimate.
+
+## Auto-scoring
+
+Each rally's point is decided from its last shot: if it landed on the opponent's half and was not returned, the
+hitter wins; if it never landed there, the opponent wins. Points build games to 11 (win by 2); the serve indicator
+follows the rules (every 2 points, every point from 10-10, alternating first server per game) and players are assumed
+to change ends after each game (toggle on the score card). Every rally can be corrected or left out with the buttons
+on the score card; corrections are saved with the session and exported in the CSV (`rally_point_to`).
+
+Known weak spots: a missed hit splits one rally into two (two points instead of one), lets and edge balls are not
+recognised, and after a change of ends only the score follows the players: per-player shot stats and name tags stay
+with the table end. Unit-tested and checked on the simulator only.
 
 ## Limitations (read this)
 
@@ -104,9 +120,9 @@ table tennis footage, the thresholds are rules of thumb, and 3D pose from one ca
 
 ## Not implemented (from the original spec)
 
-ONNX/learned ball detector and its runtime integration; pose-based hitter assignment and stroke classification; RTS smoother (only the alpha-beta tracker);
+ONNX/learned ball detector and its runtime integration; pose-based hitter assignment; RTS smoother (only the alpha-beta tracker);
 installable offline PWA service worker (manifest only); multiple calibration keyframes in the UI (the core supports
-them); batch queue; annotated-video export; auto-scoring, stroke classification, serve analysis, heatmaps beyond the
+them); batch queue; annotated-video export; serve analysis, heatmaps beyond the
 landings map, coach voice cues, i18n, cloud sync/comments (Supabase), doubles, two-phone 3D.
 
 ## Deploy
