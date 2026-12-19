@@ -226,9 +226,9 @@ h2.display { font-size: 32px; margin: 4px 0 12px; text-transform: uppercase; lin
 .checklist .icon { color: var(--ok); margin-top: 2px; }
 .info-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .info-chips span { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 12px; color: var(--text2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.calib { position: relative; touch-action: none; user-select: none; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+.calib { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
 .calib canvas.view { width: 100%; height: auto; display: block; cursor: crosshair; }
-.loupe { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--text); pointer-events: none; overflow: hidden; background: #000; box-shadow: var(--shadow); }
+.loupe { position: absolute; width: 168px; height: 168px; border-radius: 50%; border: 2px solid var(--text); pointer-events: none; overflow: hidden; background: #000; box-shadow: var(--shadow); }
 .corner-guide { min-height: 104px; display: flex; gap: 14px; align-items: center; margin: 10px 0; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
 .corner-guide svg { width: 64px; flex: none; }
 .ring-wrap { display: grid; place-items: center; margin: 10px 0 6px; }
@@ -360,3 +360,20 @@ h2.display { font-size: 32px; margin: 4px 0 12px; text-transform: uppercase; lin
 .action:disabled { opacity: 0.7; cursor: progress; }
 .credit { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
 .credit a { color: inherit; text-decoration: underline; }
+
+.calib canvas { -webkit-user-select: none; -webkit-touch-callout: none; }
+.zoom-ctl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.zoom-ctl button { width: 44px; height: 44px; border-radius: 12px; background: rgba(11, 14, 19, 0.78); color: var(--text); border: 1px solid var(--border2); font-size: 22px; font-weight: 700; line-height: 1; backdrop-filter: blur(6px); }
+.zoom-ctl button.fit { font-size: 12px; letter-spacing: 0.04em; }
+.zoom-ctl button:disabled { opacity: 0.4; }
+.zoom-badge { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(11, 14, 19, 0.78); font-size: 12px; pointer-events: none; }
+.nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 0; }
+.nudge .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.nudge .seg button { min-width: 44px; height: 44px; font-weight: 700; color: var(--muted); background: var(--card); }
+.nudge .seg button.on { background: #2a2116; color: var(--b); }
+.nudge .pad { display: inline-flex; gap: 6px; }
+.nudge .pad button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+.nudge .pad button:active { background: #232a35; }
+.icon.rot-up { transform: rotate(-90deg); }
+.icon.rot-down { transform: rotate(90deg); }
+.zoom-ctl.hidden { visibility: hidden; }

@@ -32,7 +32,8 @@ const STEPS: { title: string; body: React.ReactNode }[] = [
     body: (
       <ul>
         <li>Tap in this order, as if you stand at Player A&rsquo;s end looking at the net: <b>A-left, A-right, B-right, B-left</b>.</li>
-        <li>Zoom with the magnifier, then drag any point to fine-tune it.</li>
+        <li>Pinch the picture (or use <b>+</b>) to zoom in up to 8×, and drag with one finger to move around. <b>Fit</b> shows the whole frame again.</li>
+        <li>Drag a point to fine-tune it: it moves with your finger rather than sitting under it, and a magnifier shows the exact spot. For the last pixel, pick the point&rsquo;s number and use the arrow buttons, or tap <b>Zoom to</b> to jump to it.</li>
         <li>Check that the blue outline, orange net and centre line sit on the real table, then confirm.</li>
         <li>This step is what turns pixels into metres. A sloppy calibration gives sloppy speeds and landing spots.</li>
       </ul>
