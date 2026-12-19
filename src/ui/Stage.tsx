@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTableGeometry } from '../core/geometry';
 import { TABLE_CORNERS, NET_Y, TABLE_W, TABLE_L } from '../core/constants';
 import { applyH } from '../core/geometry';
@@ -23,6 +23,8 @@ export function Stage({ session, videoUrl, videoRef, t, playing, rally, mph, onT
   const wrapRef = useRef<HTMLDivElement>(null);
   const geo = useMemo(() => buildTableGeometry(cal), [cal]);
   const hasAudio = !!videoUrl;
+  // the video starts muted (so it can autoplay on phones); the button shows the current state
+  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -124,13 +126,18 @@ export function Stage({ session, videoUrl, videoRef, t, playing, rally, mph, onT
       {hasAudio && (
         <button
           className="stage-ctl mute"
-          aria-label="Toggle sound"
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+          aria-pressed={!muted}
           onClick={() => {
             const v = videoRef.current;
-            if (v) v.muted = !v.muted;
+            if (v) { v.muted = !v.muted; setMuted(v.muted); }
           }}
         >
-          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z" /></svg>
+          {muted ? (
+            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" /></svg>
+          )}
         </button>
       )}
       <button

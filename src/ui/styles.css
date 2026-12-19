@@ -175,8 +175,8 @@ h2.display { font-size: 32px; margin: 4px 0 12px; text-transform: uppercase; lin
 .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stage .overlay { pointer-events: none; }
 .stage-ctl { position: absolute; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(12, 14, 18, 0.78); color: #fff; backdrop-filter: blur(6px); }
-.stage-ctl.play { width: 64px; height: 64px; left: 50%; top: 62%; transform: translate(-50%, -50%); }
-.stage-ctl.mute { width: 44px; height: 44px; left: 50%; top: 38%; transform: translate(-50%, -50%); }
+.stage-ctl.play { width: 64px; height: 64px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.stage-ctl.mute { width: 38px; height: 38px; right: 8px; top: 8px; }
 .stage-ctl.full { width: 44px; height: 44px; right: 10px; bottom: 10px; }
 .stage-ctl svg { width: 55%; height: 55%; fill: currentColor; }
 .timeline { padding: 8px 12px 0; }
