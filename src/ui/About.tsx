@@ -77,7 +77,7 @@ export function About() {
           </li>
         ))}
       </ol>
-      <p className="muted">Everything runs on your device: nothing is uploaded, and there is no account.</p>
+      <p className="muted">Everything runs on your device: your videos and results are never uploaded, and there is no account. The site only counts anonymous page views, without cookies.</p>
 
       <div className="label" style={{ margin: '20px 0 8px' }}>What it is not (yet)</div>
       <ul className="card tips">
